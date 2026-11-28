@@ -1083,8 +1083,8 @@ body[data-scene="map"] #hud{display:block}
 #wardrobe .sets.row .chipbtn{flex:none;white-space:nowrap}
 .ward .chipbtn{font:700 15px/1 var(--f-body);padding:8px 14px;border-radius:999px;border:2px solid var(--gold);background:#fff;color:#7a4d00;cursor:pointer}
 .ward .chipbtn:hover,.ward .chipbtn:focus-visible{background:#fff4d0;outline:none}
-.ward .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.ward .tab{font:900 17px/1 var(--f-body);white-space:nowrap;padding:10px 14px;border-radius:14px;border:3px solid var(--cream-2);background:#fffaf0;color:var(--wood);cursor:pointer}
+.ward .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0}
+.ward .tab{font:900 17px/1 var(--f-body);white-space:nowrap;padding:10px 6px;text-align:center;border-radius:14px;border:3px solid var(--cream-2);background:#fffaf0;color:var(--wood);cursor:pointer}
 .ward .tab.on{background:var(--wood-2);border-color:var(--wood-2);color:#fff}
 .ward .tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .ward .note{margin:14px 0 0;padding:10px 14px;border-radius:14px;font:700 16px/1.5 var(--f-body)}
@@ -1109,7 +1109,8 @@ body[data-scene="map"] #hud{display:block}
   .ward .opt img,.ward .opt .none{width:64px;height:64px}
   .ward .sets{grid-template-columns:minmax(0,1fr)}
   .ward .set .doll.mini{--dw:64px}
-  .ward .tab{font-size:16px;padding:9px 12px}
+  .ward .tab{font-size:16px;padding:9px 4px}
+  .ward .tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   #wardrobe .btn.go{font-size:20px;padding:15px 28px 18px}
   #wardrobe .ghost{font-size:16px;padding:10px 16px}
   #wardrobe .row.end{justify-content:center}
@@ -1295,6 +1296,10 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
 .shop .try{position:sticky;top:0;display:grid;justify-items:center;gap:6px;padding:12px 8px;border-radius:22px;background:linear-gradient(#bfe3ff,#fff3d6 70%)}
 .shop .try .doll.big{--dw:200px}
 .shop .try small{font:700 14px/1.4 var(--f-body);color:#7a5a3a;text-align:center}
+.shop .tryinfo{display:grid;justify-items:center;gap:6px}
+.shop .trybtns{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.shop .trybtns .chipbtn{font:700 14px/1 var(--f-body);padding:7px 12px;border-radius:999px;border:2px solid var(--gold);background:#fff;color:#7a4d00;cursor:pointer}
+.shop .trybtns .chipbtn.ghosty{border-color:var(--cream-2);color:#7a5a3a}
 .shop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .shop .sitem{display:grid;justify-items:center;align-content:start;gap:4px;padding:12px 8px;border-radius:18px;border:3px solid var(--cream-2);background:#fff;text-align:center}
 .shop .sitem[data-look]{cursor:pointer}
@@ -1322,7 +1327,14 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
   .shop .head .bal{font-size:20px}
   .shop .tab{font-size:16px;padding:9px 12px}
   .shop .body.with-doll{grid-template-columns:minmax(0,1fr)}
-  .shop .try{position:static;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}
+  /* 手機：整個 .shop 在捲，試穿的旅人黏在上面，往下滑看衣服時一直看得到（Chuck 2026-11-28） */
+  .shop .try{position:sticky;top:-16px;z-index:5;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;margin:0 -4px;box-shadow:0 6px 12px -8px rgba(90,60,20,.35)}
+  .shop .tryinfo{justify-items:start}
+  .shop .try small{text-align:left}
+  .shop .trybtns{justify-content:flex-start}
+  .shop .try{padding:8px 62px 8px 8px;gap:4px 10px}
+  .shop .try small{font-size:13px;line-height:1.35}
+  .shop .trybtns .chipbtn{font-size:13px;padding:6px 10px}
   .shop .try .doll.big{--dw:110px}
   .shop .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
   .shop .sitem .art{width:76px;height:76px}.shop .sitem .av.art{--av:76px}
@@ -1333,7 +1345,9 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
 }
 @media (max-height:560px) and (min-width:561px){
   .shop .body.with-doll{grid-template-columns:150px minmax(0,1fr)}
-  .shop .try{grid-template-columns:none;justify-items:center}
+  .shop .try{grid-template-columns:none;justify-items:center;top:-16px;align-self:start}
+  .shop .tryinfo{justify-items:center}
+  .shop .try small{text-align:center}
   .shop .try .doll.big{--dw:120px}
 }
 /* 電腦視窗矮、橫拿手機：小對話框（排行、時光幣、爸媽任務…）在畫面中間，叉叉跟著框走，
