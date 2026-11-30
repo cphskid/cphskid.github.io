@@ -81,7 +81,10 @@ declare
   v_st   smallint := least(greatest(coalesce(p_stars, 0), 0), 3);
 begin
   if v_me is null then return; end if;
-  if not exists (select 1 from public.lab_books() b where v_item = any (b.items))
+  -- 2026-11-30 布置第三包：閃亮發現 'sx-<實驗>'，要先做完那個實驗（有 'x-<實驗>'）才收；不算時光幣、勳章
+  if v_item like 'sx-%' then
+    if not exists (select 1 from public.lab_progress p where p.student_id = v_me and p.item = substr(v_item, 2)) then return; end if;
+  elsif not exists (select 1 from public.lab_books() b where v_item = any (b.items))
      and not exists (select 1 from public.lab_exps() e where e.item = v_item
                       and (e.need is null or exists (select 1 from public.animal_progress a
                             where a.student_id = v_me and a.level = e.need and a.first_clear_at is not null)))
