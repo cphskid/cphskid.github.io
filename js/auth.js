@@ -96,6 +96,7 @@ export async function studentRegister(loginId, password, nickname, classCode) {
     p_nickname: nickname.trim(), p_class_code: classCode.trim().toUpperCase(),
   });
   check(error);
+  await noteSignup();
 }
 export async function joinClass(code) {
   const { data, error } = await db.rpc('park_join_class', { p_class_code: code.trim().toUpperCase() });
@@ -153,6 +154,7 @@ export async function staffSignUp(email, password, name, adult, role = null) {
   check(error);
   const r = await staffLogin(email, password);
   if (role) await db.rpc('park_set_staff_role', { p_role: role });   // 資料庫還沒裝這個函式也不影響註冊
+  await noteSignup();
   return r;
 }
 // 開班帳號的身分（老師／家長）：null＝還沒選過
@@ -503,4 +505,47 @@ export const quiz = {
   review:    (item, status, body = null, note = null) => call('park_quiz_review', { p_item: item, p_status: status, p_body: body, p_note: note }),
   flagDone:  (id, wrong) => call('park_quiz_flag_done', { p_id: id, p_wrong: wrong }),
   adminPapers: () => call('park_quiz_admin_papers'),                       // 管理員：全站測驗卷（park_console.sql）
+};
+
+// ---------- 分享追蹤（supabase/park_ref.sql）：聖誕卡 QR 網址帶 ?q=邀請碼、分享文字帶 ?t=邀請碼 ----------
+// 帶著碼進站：記住來源 60 天（這台裝置之後註冊才知道是誰帶來的）、記一筆進站，網址上的參數拿掉。
+// 全部失敗也不影響任何東西。
+const REF_KEY = 'park_ref', VID_KEY = 'park_ref_vid';
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return null; }
+function visitorId() {
+  let v = store(VID_KEY);
+  if (!v || v.length < 8) { v = (crypto.randomUUID?.() ?? String(Math.random()).slice(2) + Date.now()).replace(/-/g, ''); store(VID_KEY, v); }
+  return v;
+}
+function readRef() {
+  try {
+    const o = JSON.parse(store(REF_KEY) || 'null');
+    if (!o?.r || Date.now() - o.at > 60 * 864e5) return null;
+    return o;
+  } catch { return null; }
+}
+(function catchRef() {
+  try {
+    const u = new URL(location.href);
+    const src = u.searchParams.has('q') ? 'q' : u.searchParams.has('t') ? 't' : '';
+    const r = (u.searchParams.get(src) ?? '').toLowerCase();
+    if (!src || !/^[a-z0-9]{4,12}$/.test(r)) return;
+    const old = readRef();
+    // 已經記著同一個碼就保留第一次進站的時間；不同的碼以最新的為準
+    store(REF_KEY, JSON.stringify({ r, s: src, at: old?.r === r ? old.at : Date.now() }));
+    u.searchParams.delete(src);
+    history.replaceState(history.state, '', u.pathname + (u.search === '?' ? '' : u.search) + u.hash);
+    db?.rpc('park_ref_visit', { p_code: r, p_src: src, p_visitor: visitorId() }).then(() => {}, () => {});
+  } catch { /* 不影響進站 */ }
+})();
+async function noteSignup() {
+  const o = readRef();
+  if (!o || !db) return;
+  try {
+    await db.rpc('park_signup_note', { p_code: o.r, p_src: o.s ?? '', p_visitor: visitorId(), p_first_seen: new Date(o.at).toISOString() });
+  } catch { /* 記不到也不影響註冊 */ }
+}
+export const ref = {
+  myCode: async () => { if (!db) return null; const { data, error } = await db.rpc('park_ref_code_me'); return error ? null : data; },
+  cardSent: (mode, card) => db?.rpc('park_card_sent', { p_mode: mode, p_card: card }).then(() => {}, () => {}),
 };

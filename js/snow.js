@@ -239,6 +239,7 @@ export async function openCard(extra = {}) {
   if (!base) return;
   const { openCard: open } = await import('./xcard.js');
   open({ ...base, cardDone: !!st?.card || !st?.on, ...extra,
+    refCode: auth.ref.myCode, logSent: auth.ref.cardSent,
     onSent: async () => { if (st?.card || !st?.on) return 0; const r = await auth.snow.card(); set(r); return r?.got ?? 0; } });
 }
 let tveil = null;

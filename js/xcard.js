@@ -2,11 +2,15 @@
 // 卡片直接畫在 <canvas>（1080×1350），預覽就是成品；按「分享給朋友」用手機的分享選單（LINE 等），不支援就存成圖片。
 // 隱私：卡上不放真名、班級、學校；暱稱預設不寫，要自己勾；打字擋電話、網址、Email。
 // 活動期間第一次寄出（分享或存圖）送 5 片雪花（park_snow_card_done，只送一次）。
+// 2026-12-01 追蹤成效（supabase/park_ref.sql）：QR 網址帶自己的邀請碼 ?q=碼、分享文字帶 ?t=碼；每寄一次記一筆（分享／存圖）。
 import { sfx } from './audio.js';
 
 const W = 1080, H = 1350, FOOT = 110;
 const URL_TEXT = 'timepark.ciyulab.com';
-const URL_LINK = 'https://timepark.ciyulab.com/';
+// 測試站的卡連回測試站，正式站連回正式站
+const URL_LINK = location.origin + location.pathname.replace(/[^/]*$/, '');
+// 網址越短 QR 格子越少、越好掃：QR 用 ?q=碼、分享文字用 ?t=碼
+const link = (code, s) => (code ? `${URL_LINK}?${s}=${code}` : URL_LINK);
 const CARDS = [1, 2, 3, 4, 5, 6];
 const WISHES = ['聖誕快樂！', '一起來點亮大聖誕樹！', '祝你新年快樂！', '謝謝你陪我一起玩', '我們樂園見！'];
 const MAX = 30;
@@ -125,8 +129,8 @@ async function draw(cv, o) {
   ctx.font = `700 32px ${FONT}`; ctx.fillStyle = '#8a5a2a'; ctx.fillText(URL_TEXT, 214, bottom + 90);
   const qr = await loadQr();
   if (qr) {
-    const q = qr(0, 'M'); q.addData(URL_LINK); q.make();
-    const n = q.getModuleCount(), size = 92, cell = size / n, x0 = W - size - 20, y0 = bottom + (FOOT - size) / 2;
+    const q = qr(0, 'M'); q.addData(link(o.ref, 'q')); q.make();
+    const n = q.getModuleCount(), size = 100, cell = size / n, x0 = W - size - 20, y0 = bottom + (FOOT - size) / 2;
     ctx.fillStyle = '#fff'; ctx.fillRect(x0 - 4, y0 - 4, size + 8, size + 8);
     ctx.fillStyle = '#2b1a0c';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(x0 + c * cell, y0 + r * cell, Math.ceil(cell), Math.ceil(cell));
@@ -140,7 +144,7 @@ let veil = null;
 export function openCard(ctx = {}) {
   veil?.remove();
   const o = { card: 1, mode: 'doll', text: WISHES[0], sign: false, nick: ctx.nick ?? '',
-              doll: ctx.dollHtml ? dollLayers(ctx.dollHtml) : [] };
+              doll: ctx.dollHtml ? dollLayers(ctx.dollHtml) : [], ref: null };
   veil = document.createElement('div');
   veil.className = 'snow-veil';
   veil.innerHTML = `<div class="snow-box xcard" role="dialog" aria-modal="true" aria-label="寄聖誕卡">
@@ -197,9 +201,9 @@ export function openCard(ctx = {}) {
     const blob = await toBlob(cv);
     if (!blob) return say('卡片做不出來，換一張卡面再試試');
     const file = new File([blob], 'christmas-card.png', { type: 'image/png' });
-    let sent = false;
+    let sent = false, mode = 'save';
     if (share && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: '聖誕快樂！', text: `聖誕快樂！一起來時光冒險樂園玩：${URL_LINK}` }); sent = true; }
+      try { await navigator.share({ files: [file], title: '聖誕快樂！', text: `聖誕快樂！一起來時光冒險樂園玩：${link(o.ref, 't')}` }); sent = true; mode = 'share'; }
       catch (err) { if (err?.name === 'AbortError') return; }   // 自己按取消就算了
     }
     if (!sent) {
@@ -208,13 +212,17 @@ export function openCard(ctx = {}) {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       sent = true;
+      if (share) mode = 'fallback';
       say(share ? '這台裝置不能直接分享，已經存成圖片，可以從相簿或下載資料夾傳給朋友。' : '存好了！可以從相簿或下載資料夾傳給朋友。', 'ok');
     } else say('寄出去了！', 'ok');
     sfx('SE-20');
+    ctx.logSent?.(mode, o.card);
     try {
       const got = await ctx.onSent?.();
       if (got > 0) { say(`寄出去了！第一次寄聖誕卡，送你 ${got} 片雪花！`, 'ok'); $('.xc-gift', veil)?.remove(); }
     } catch { /* 雪花沒發到也不影響卡片 */ }
   }
   sync();
+  // 邀請碼拿到了就重畫一次（拿不到就用沒帶碼的網址，卡片照樣能寄）
+  Promise.resolve(ctx.refCode?.()).then((c) => { if (c && /^[a-z0-9]{4,12}$/.test(c)) { o.ref = c; paint(); } }, () => {});
 }
