@@ -96,6 +96,19 @@ alter table public.park_shop_items add column if not exists snow_price int;
 alter table public.park_shop_items add column if not exists snow_only boolean not null default false;
 
 -- 買到的傢俱（點心直接放進桌寵背包）
+-- 商店退貨紀錄（2026-12-02 問題回報 #115）：買後 24 小時內、沒在用的可以退，全額退回，每天最多退 1 次（臺灣日期）
+create table if not exists public.park_shop_refunds (
+  student_id  uuid not null references public.students(id) on delete cascade,
+  source      text not null,                     -- 退掉的那筆購買（park_coin_ledger.source）
+  name        text not null,
+  price       int  not null,
+  day         date not null,
+  refunded_at timestamptz not null default now(),
+  primary key (student_id, source)
+);
+alter table public.park_shop_refunds enable row level security;
+revoke all on public.park_shop_refunds from anon, authenticated;
+
 create table if not exists public.park_student_furniture (
   student_id uuid not null references public.students(id) on delete cascade,
   item       text not null,
@@ -126,7 +139,7 @@ update public.park_coin_rates set amount = 10
  where code = 'daily' and amount = 5
    and not exists (select 1 from public.park_coin_rates where code = 'animal_clear');
 --   A 時光動物祕境過關發幣；C 寵物島：釣魚上限、照顧夥伴、食材攤收購
---   照顧夥伴（care:）、食材攤收購（sell:）只進錢包，不算本週冒險值（park_coin_counts）
+--   照顧夥伴（care:）、食材攤收購（sell:）、商店退貨（refund:）只進錢包，不算本週冒險值（park_coin_counts）
 insert into public.park_coin_rates (code, amount, note) values
   ('animal_clear',  50,  '時光動物祕境：每一關第一次過關'),
   ('animal_finale', 100, '時光動物祕境：終章第一次過關'),
@@ -233,7 +246,7 @@ $$;
 -- 哪些入帳算冒險值：寵物島照顧夥伴（care:）、食材攤收購（sell:）只進錢包，不算（2026-11-25）
 create or replace function public.park_coin_counts(p_source text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
-  select p_source !~ '^(care|sell):';
+  select p_source !~ '^(care|sell|refund):';   -- refund：商店退貨退回來的錢（2026-12-02）
 $$;
 
 -- 本週冒險值：這週新賺到的（花掉的不扣）
@@ -648,7 +661,7 @@ $$;
 create or replace function public.park_shop_buy(p_cat text, p_code text)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_me uuid := public.current_student_id(); v_price int; v_name text; v_si public.park_shop_items;
-        v_month int := extract(month from public.park_today())::int; v_n int;
+        v_month int := extract(month from public.park_today())::int; v_n int; v_src text;
 begin
   if v_me is null then raise exception '請先登入學生帳號'; end if;
   perform pg_advisory_xact_lock(hashtext('park_coin:' || v_me::text));
@@ -662,8 +675,14 @@ begin
     end if;
     if public.park_wear_owns(v_me, p_code) then raise exception '你已經有「%」了', v_name; end if;
     if public.park_coin_balance(v_me) < v_price then raise exception '時光幣不夠，再去冒險賺一點吧'; end if;
+    -- 退貨過又再買：第二次起來源加 :2、:3（退貨的那筆購買紀錄留著）
+    v_src := 'buy:wear:' || p_code;
+    if exists (select 1 from public.park_coin_ledger where student_id = v_me and source = v_src) then
+      select count(*) + 2 into v_n from public.park_coin_ledger where student_id = v_me and source like 'buy:wear:' || p_code || ':%';
+      v_src := v_src || ':' || v_n;
+    end if;
     insert into public.park_coin_ledger (student_id, source, amount, note)
-    values (v_me, 'buy:wear:' || p_code, -v_price, '買了「' || v_name || '」');
+    values (v_me, v_src, -v_price, '買了「' || v_name || '」');
     insert into public.park_student_wear (student_id, item, source) values (v_me, p_code, 'shop');
   elsif p_cat = 'shop' then
     select * into v_si from public.park_shop_items si
@@ -698,6 +717,107 @@ begin
     raise exception '不知道要買什麼';
   end if;
   return public.park_shop() || jsonb_build_object('bought', v_name);
+end;
+$$;
+
+-- 商店退貨（2026-12-02 問題回報 #115 貓咪「希望商品可退貨」，Chuck 定案）：
+--   買後 24 小時內、還沒在用（衣飾沒穿著、島的風格沒套用、頭像框沒戴、點心還在背包）就能退，全額退回時光幣，每天最多退 1 次。
+--   傢俱買了會自動擺上寵物島，所以傢俱不擋「擺著」，退的時候從島上收走。
+--   退回來的錢記 'refund:<購買來源>'（不算本週冒險值、不送雪花），購買那筆留著；退過的衣飾再買，來源加 :2。
+create or replace function public.park_shop_refund_item(p_me uuid, p_source text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_kind text; v_code text; v_name text; v_art text; v_cat text; v_ref text; v_why text;
+begin
+  if p_source like 'buy:wear:%' then
+    v_kind := 'wear'; v_code := split_part(p_source, ':', 3); v_cat := 'wear'; v_ref := v_code;
+    select i.name, 'img/traveller/thumb/' || i.code || '.webp' into v_name, v_art from public.park_wear_items i where i.code = v_code;
+    if not exists (select 1 from public.park_student_wear w where w.student_id = p_me and w.item = v_code) then v_why := '已經不在你的衣櫃裡了';
+    elsif exists (select 1 from public.park_travellers t, jsonb_each_text(t.look) e where t.student_id = p_me and e.value = v_code) then
+      v_why := '正在穿著，先去換裝間脫下來才能退';
+    end if;
+  else
+    v_kind := 'shop'; v_code := split_part(p_source, ':', 2);
+    select si.name, si.art, si.cat, si.ref into v_name, v_art, v_cat, v_ref from public.park_shop_items si where si.code = v_code;
+    if v_cat is null then v_why := '這個商品已經下架，不能退';
+    elsif v_cat in ('furn', 'theme') and not exists (select 1 from public.park_student_furniture f where f.student_id = p_me and f.item = v_ref) then
+      v_why := '已經不在了';
+    elsif v_cat = 'theme' and exists (select 1 from public.park_isle i where i.student_id = p_me and 'theme-' || i.theme = v_ref) then
+      v_why := '寵物島正在用這個風格，先去「裝扮」換回別的風格才能退';
+    elsif v_cat = 'frame' and not exists (select 1 from public.park_student_rewards b where b.student_id = p_me and b.reward = v_ref) then
+      v_why := '已經不在了';
+    elsif v_cat = 'frame' and exists (select 1 from public.park_profiles pr where pr.student_id = p_me and pr.frame = v_ref) then
+      v_why := '頭像正在用這個外框，先去護照換掉才能退';
+    elsif v_cat = 'pet' and coalesce((select v.qty from public.park_pet_inventory v where v.student_id = p_me and v.item = v_ref), 0) < 1 then
+      v_why := '已經用掉了，不能退';
+    end if;
+  end if;
+  return jsonb_build_object('source', p_source, 'kind', v_kind, 'code', v_code, 'cat', v_cat, 'ref', v_ref,
+                            'name', coalesce(v_name, v_code), 'art', v_art, 'why', v_why);
+end;
+$$;
+
+create or replace function public.park_shop_refund_list(p_me uuid)
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'used_today', exists (select 1 from public.park_shop_refunds r where r.student_id = p_me and r.day = public.park_today()),
+    'items', coalesce((select jsonb_agg(public.park_shop_refund_item(p_me, l.source)
+                                         || jsonb_build_object('price', -l.amount, 'until', l.created_at + interval '24 hours')
+                                         order by l.created_at desc)
+                         from public.park_coin_ledger l
+                        where l.student_id = p_me and l.source like 'buy:%' and l.amount < 0
+                          and l.created_at > now() - interval '24 hours'
+                          and not exists (select 1 from public.park_coin_ledger x where x.student_id = p_me and x.source = 'refund:' || l.source)),
+                      '[]'::jsonb));
+$$;
+
+create or replace function public.park_shop_refunds()
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id();
+begin
+  if v_me is null then return jsonb_build_object('used_today', false, 'items', '[]'::jsonb); end if;
+  return public.park_shop_refund_list(v_me);
+end;
+$$;
+
+create or replace function public.park_shop_refund(p_source text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id(); l public.park_coin_ledger; it jsonb; v_ref text;
+begin
+  if v_me is null then raise exception '請先登入學生帳號'; end if;
+  perform pg_advisory_xact_lock(hashtext('park_coin:' || v_me::text));
+  select * into l from public.park_coin_ledger where student_id = v_me and source = p_source and source like 'buy:%' and amount < 0;
+  if l.id is null then raise exception '找不到這筆購買'; end if;
+  if exists (select 1 from public.park_coin_ledger where student_id = v_me and source = 'refund:' || p_source) then raise exception '這個已經退過了'; end if;
+  if l.created_at <= now() - interval '24 hours' then raise exception '買超過 24 小時了，不能退'; end if;
+  if exists (select 1 from public.park_shop_refunds r where r.student_id = v_me and r.day = public.park_today()) then
+    raise exception '今天已經退過 1 次了，明天再來退';
+  end if;
+  it := public.park_shop_refund_item(v_me, p_source);
+  if it ->> 'why' is not null then raise exception '%', it ->> 'why'; end if;
+  v_ref := it ->> 'ref';
+  if it ->> 'cat' = 'wear' then
+    delete from public.park_student_wear where student_id = v_me and item = v_ref;
+  elsif it ->> 'cat' in ('furn', 'theme') then
+    delete from public.park_student_furniture where student_id = v_me and item = v_ref;
+    if it ->> 'cat' = 'furn' then   -- 從寵物島收走（擺著的、收在倉庫的都拿掉）
+      update public.park_isle i
+         set layout = case when jsonb_typeof(i.layout -> 'items') = 'array'
+                           then jsonb_set(i.layout, '{items}', coalesce((select jsonb_agg(e) from jsonb_array_elements(i.layout -> 'items') e
+                                                                          where e ->> 0 is distinct from v_ref), '[]'::jsonb))
+                           else i.layout end,
+             stored = array_remove(i.stored, v_ref)
+       where i.student_id = v_me;
+    end if;
+  elsif it ->> 'cat' = 'frame' then
+    delete from public.park_student_rewards where student_id = v_me and reward = v_ref;
+  elsif it ->> 'cat' = 'pet' then
+    update public.park_pet_inventory set qty = qty - 1 where student_id = v_me and item = v_ref and qty >= 1;
+  end if;
+  insert into public.park_coin_ledger (student_id, source, amount, note, seen)
+  values (v_me, 'refund:' || p_source, -l.amount, '退貨「' || (it ->> 'name') || '」', true);
+  insert into public.park_shop_refunds (student_id, source, name, price, day) values (v_me, p_source, it ->> 'name', -l.amount, public.park_today());
+  return public.park_shop() || jsonb_build_object('refunded', it ->> 'name', 'refund_kind', it ->> 'cat', 'refund_ref', v_ref,
+                                                  'refunds', public.park_shop_refund_list(v_me));
 end;
 $$;
 
@@ -822,10 +942,12 @@ revoke all on function
   public.park_daily_places(), public.park_daily_can(uuid, text), public.park_daily_island(uuid, text, timestamptz, timestamptz),
   public.park_daily_pick(uuid, date), public.park_daily_week_days(uuid),
   public.park_coins_me(), public.park_coins_seen(), public.park_daily_claim(text), public.park_shop(),
-  public.park_shop_buy(text, text), public.park_my_furniture(), public.park_class_board(text, text), public.park_app_home()
+  public.park_shop_buy(text, text), public.park_my_furniture(), public.park_class_board(text, text), public.park_app_home(),
+  public.park_shop_refund_item(uuid, text), public.park_shop_refund_list(uuid), public.park_shop_refunds(), public.park_shop_refund(text)
   from public, anon, authenticated;
 grant execute on function
   public.park_coins_me(), public.park_coins_seen(), public.park_daily_claim(text), public.park_shop(),
-  public.park_shop_buy(text, text), public.park_my_furniture(), public.park_class_board(text, text), public.park_app_home()
+  public.park_shop_buy(text, text), public.park_my_furniture(), public.park_class_board(text, text), public.park_app_home(),
+  public.park_shop_refunds(), public.park_shop_refund(text)
   to authenticated;
 grant execute on function public.park_shop() to anon;

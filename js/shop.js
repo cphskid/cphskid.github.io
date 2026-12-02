@@ -260,10 +260,14 @@ const TABS = [
   { id: 'theme', name: '島的風格', tip: '把整座寵物島換個樣子，買了在寵物島按「裝扮」換上' },
   { id: 'month', name: '本月限定', tip: '這個月才買得到，下個月就下架；買到的會一直留著' },
   // 活動商品（park_shop_items 有 sale_from 的）：開賣前先預告，風格可以去寵物島試套；有活動商品才出現這個分頁
+  // 退貨（2026-12-02 問題回報 #115）：最近 24 小時有買東西才出現這個分頁
+  { id: 'refund', name: '↩️ 退貨', tip: '買錯了嗎？買後 24 小時內、還沒在用的東西可以退，時光幣全部退回來。每天最多退 1 次，要想清楚喔！' },
   { id: 'event', name: '🎄 聖誕', tip: '聖誕活動 11/25～12/31：可以用時光幣買，也可以用雪花結晶換（麋鹿雪橇、麋鹿角髮箍只能用雪花換）。旅人的聖誕衣服點一下可以先看穿起來的樣子。還沒開賣的可以先看，島的風格去寵物島按「裝扮」試套；買到的會一直留著' },
 ];
 let tab = 'wear';
 let shop = null;
+let refunds = null;  // park_shop_refunds：{ used_today, items:[{source,name,art,price,until,why,cat,ref}] }；舊伺服器沒有就是 null
+const loadRefunds = () => (auth.coins.refunds ? auth.coins.refunds().then((r) => { refunds = r; }, () => { refunds = null; }) : Promise.resolve());
 // 主角試穿：每個位置可以各試一件（slot → code），一次看整套搭起來的樣子；換分頁也留著，關掉商店才清掉
 let tryOn = {};
 let pick = null;     // 最後點的那件（「試穿整套」看它是哪一套）
@@ -274,14 +278,15 @@ export async function openShop(msg = null, startTab = null) {
   if (startTab) tab = startTab;
   tryOn = {}; pick = null;
   show('<div class="shop loading" role="dialog" aria-modal="true" aria-label="商店"><p>商店開門中…</p></div>');
-  try { [shop] = await Promise.all([auth.coins.shop(), snow.load()]); } catch (err) { show(`<div class="shop"><button class="x" data-close aria-label="關閉"></button><p class="note bad">${esc(err.message)}</p></div>`); return; }
+  try { [shop] = await Promise.all([auth.coins.shop(), snow.load(), loadRefunds()]); } catch (err) { show(`<div class="shop"><button class="x" data-close aria-label="關閉"></button><p class="note bad">${esc(err.message)}</p></div>`); return; }
   paintShop(msg);
 }
 
 function paintShop(msg = null) {
   // 食材攤：資料庫裡跟寵物點心一樣是 cat pet（ref cook-…），畫面另開一個分頁
   const catOf = (x) => (x.cat === 'pet' && String(x.ref ?? x.code).startsWith('cook-') ? 'cook' : x.cat);
-  const items = shop.items.filter((x) => catOf(x) === tab);
+  if (tab === 'refund' && !refunds?.items?.length) tab = 'wear';
+  const items = tab === 'refund' ? [] : shop.items.filter((x) => catOf(x) === tab);
   const t = TABS.find((x) => x.id === tab);
   const look = traveller.state()?.look ?? null;
   const wearing = Object.values(tryOn).map((c) => shop.items.find((x) => x.kind === 'wear' && x.code === c)).filter(Boolean);
@@ -305,6 +310,14 @@ function paintShop(msg = null) {
             ? `<button type="button" class="btn small coin snowbuy" data-snowbuy="${esc(x.code)}" ${(snow.state()?.balance ?? 0) < x.snow || !snow.on() ? 'disabled' : ''}>${snow.SNOW}<span>${x.snow}</span></button>` : ''}`}
     </div>`;
   };
+  const left = (x) => { const h = Math.max(0, (new Date(x.until) - Date.now()) / 3600000); return h >= 1 ? `還可以退 ${Math.floor(h)} 小時` : `再 ${Math.max(1, Math.ceil(h * 60))} 分鐘就不能退`; };
+  const rcard = (x) => `<div class="sitem refund${x.why ? ' cant' : ''}">
+      ${x.cat === 'frame' ? passport.avatarHtml(look ?? undefined, x.ref, 'art') : `<img class="art" src="${esc(x.art ?? '')}" alt="" loading="lazy">`}
+      <b>${esc(x.name)}</b><small>花了 ${x.price} 幣・${left(x)}</small>
+      ${x.why ? `<span class="have">${esc(x.why)}</span>`
+        : `<button type="button" class="btn small coin" data-refund="${esc(x.source)}" ${refunds.used_today ? 'disabled' : ''}>退回 ${x.price} 幣</button>`}
+    </div>`;
+  const refundBody = tab === 'refund' ? `${refunds.used_today ? '<p class="note">今天已經退過 1 次了，明天再來退。</p>' : ''}<div class="grid">${refunds.items.map(rcard).join('')}</div>` : '';
   const empty = tab === 'month' ? '這個月沒有限定商品，下個月再來看看。' : '還沒有東西。';
   // 買完、點衣服重畫時留在原本捲到的地方（回報 #95：每次買完跳回最上面要再往下滑）；換分頁才回最上面
   const keep = layer.querySelector('.shop')?.dataset.cur === tab
@@ -313,10 +326,10 @@ function paintShop(msg = null) {
     <button class="x" data-close aria-label="關閉商店"></button>
     <div class="head"><h2><img src="img/ui/shop.webp" alt="">時空商店</h2>
       <button type="button" class="bal" data-wallet aria-label="我的時光幣">${COIN}<b>${st.balance}</b></button>${tab === 'event' && snow.state() ? `<span class="snow-bal">${snow.SNOW}<b>${snow.state().balance}</b></span>` : ''}</div>
-    <nav class="tabs" role="tablist" aria-label="商品分類">${TABS.filter((x) => x.id !== 'event' || shop.items.some((i) => i.cat === 'event')).map((x) => `<button type="button" role="tab" class="tab${x.id === tab ? ' on' : ''}" aria-selected="${x.id === tab}" data-tab="${x.id}">${x.name}${['month', 'event'].includes(x.id) && shop.items.some((i) => i.cat === x.id) ? '<i class="new">新</i>' : ''}</button>`).join('')}</nav>
+    <nav class="tabs" role="tablist" aria-label="商品分類">${TABS.filter((x) => (x.id !== 'event' || shop.items.some((i) => i.cat === 'event')) && (x.id !== 'refund' || refunds?.items?.length)).map((x) => `<button type="button" role="tab" class="tab${x.id === tab ? ' on' : ''}" aria-selected="${x.id === tab}" data-tab="${x.id}">${x.name}${['month', 'event'].includes(x.id) && shop.items.some((i) => i.cat === x.id) ? '<i class="new">新</i>' : ''}</button>`).join('')}</nav>
     <p class="lead">${esc(t.tip)}</p>
     ${msg ? `<p class="note ${msg[0]}">${esc(msg[1])}</p>` : ''}
-    <div class="body${doll ? ' with-doll' : ''}">${doll}<div class="grid">${items.length ? items.map(card).join('') : `<p class="tip">${empty}</p>`}</div></div>
+    <div class="body${doll ? ' with-doll' : ''}">${tab === 'refund' ? refundBody : `${doll}<div class="grid">${items.length ? items.map(card).join('') : `<p class="tip">${empty}</p>`}</div>`}</div>
     ${doll ? '<div class="row end"><button type="button" class="ghost" data-ward>去換裝間</button></div>' : ''}
   </div>`);
   layer.querySelector('.shop').dataset.cur = tab;   // 不能叫 data-tab：下面會把所有 [data-tab] 當分頁鈕綁 onclick
@@ -350,6 +363,24 @@ function paintShop(msg = null) {
       } catch (err) { paintShop(['bad', err.message]); }
     };
   });
+  layer.querySelectorAll('[data-refund]').forEach((b) => {
+    b.onclick = async () => {
+      const x = refunds.items.find((i) => i.source === b.dataset.refund);
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = `確定退「${x.name}」？`; return; }
+      b.disabled = true;
+      try {
+        shop = await auth.coins.refund(x.source);
+        refunds = shop.refunds ?? null;
+        st = { ...st, balance: shop.balance };
+        if (shop.refund_kind === 'wear') traveller.lostItem(shop.refund_ref);
+        if (shop.refund_kind === 'frame') passport.gotFrame?.();
+        sfx('SE-20');
+        paintHud();
+        dispatchEvent(new CustomEvent('park:shop', { detail: { kind: shop.refund_kind, code: shop.refund_ref, refund: true } }));
+        paintShop(['ok', `退好了！${x.price} 枚時光幣已經回到你的錢包。${x.cat === 'furn' ? '寵物島上的那件也收走了。' : ''}`]);
+      } catch (err) { await loadRefunds(); paintShop(['bad', err.message]); }
+    };
+  });
   layer.querySelectorAll('[data-buy]').forEach((b) => {
     b.onclick = async () => {
       const x = shop.items.find((i) => i.code === b.dataset.buy);
@@ -364,6 +395,7 @@ function paintShop(msg = null) {
       try {
         shop = await auth.coins.buy(x.kind === 'wear' ? 'wear' : 'shop', x.code);
         st = { ...st, balance: shop.balance };
+        await loadRefunds();   // 剛買的出現在「退貨」分頁
         if (x.kind === 'wear') traveller.gotItem(x.code);
         sfx('SE-20');
         paintHud();

@@ -130,6 +130,8 @@ export async function load(w = hooks.me()) {
 const owns = (code) => !code || item(code)?.free || (st?.owned ?? []).includes(code);
 // 商店買到衣服：衣櫃加一件（js/shop.js 叫）
 export function gotItem(code) { if (st && !st.owned.includes(code)) st = { ...st, owned: [...st.owned, code] }; }
+// 商店退貨（js/shop.js）：衣櫃拿掉這件
+export function lostItem(code) { if (st) st = { ...st, owned: st.owned.filter((c) => c !== code) }; }
 
 async function create(face, hair, set) {
   if (!local) return auth.traveller.create(face, hair, set);
