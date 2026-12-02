@@ -124,9 +124,12 @@ export const TIERS = [
 ];
 const tree = () => st?.tree ?? null;
 const fmt = (n) => Number(n ?? 0).toLocaleString('zh-TW');
-export function treeLevel() {
+// 聖誕節起（park_snow_cfg.tree_full_from，12/25）大樹看起來整棵亮；禮物、進度文字還是照真的點了幾盞（real）
+const fullLook = () => !!tree()?.full;
+export function treeLevel(real = false) {
   const t = tree();
   if (!t?.tiers) return { lv: 0, pct: 0 };
+  if (!real && fullLook()) return { lv: 5, pct: 1 };
   const lv = t.tiers.filter((x) => t.total >= x).length;
   // 一層一層亮：每層占樹的 1/5，層裡面照進度慢慢往上
   const lo = t.tiers[lv - 1] ?? 0, hi = t.tiers[lv];
@@ -165,9 +168,10 @@ const GARLAND = [[440, 185, 430, 9], [368, 192, 415, 8], [305, 205, 400, 7], [24
 const BULB_C = ['#ffd84a', '#ff6b6b', '#6be4ff', '#9dff6b', '#ff9ef5'];
 const TIER_SHORT = ['雪花頭像框', '寵物聖誕帽', '聖誕樹傢俱', '島名聖誕字', '全站煙火'];
 // 每一層亮了幾顆（這一層至少亮 1 顆才看得出「正在點」）
-function bulbState() {
+function bulbState(real = false) {
   const t = tree();
   if (!t?.tiers) return { lv: 0, part: 0, lit: GARLAND.map(() => 0) };
+  if (!real && fullLook()) return { lv: 5, part: 1, lit: GARLAND.map(([, , , n]) => n) };
   const lv = t.tiers.filter((x) => t.total >= x).length;
   const lo = t.tiers[lv - 1] ?? 0, hi = t.tiers[lv];
   const part = hi ? Math.max(0, Math.min(1, (t.total - lo) / (hi - lo))) : 1;
@@ -221,10 +225,11 @@ export function paintTreeBar(sign, { onLook } = {}) {
     sign.appendChild(bar);
   }
   barLook = onLook;
-  const { lv, part } = bulbState();
+  const { lv, part } = bulbState(true);
   const segs = t.tiers.map((_, i) => `<i class="${i < lv ? 'done' : i === lv ? 'now' : ''}"${i === lv ? ` style="--p:${(part * 100).toFixed(1)}%"` : ''}></i>`).join('');
-  const txt = lv >= 5 ? '大聖誕樹整棵都亮了！' : `第 ${lv + 1} 層：再 <em>${fmt(t.tiers[lv] - t.total)}</em> 盞 → ${TIER_SHORT[lv]}`;
-  const short = lv >= 5 ? '全亮了！' : `再 ${fmt(t.tiers[lv] - t.total)} 盞`;
+  const txt = lv >= 5 ? '大聖誕樹整棵都亮了！' : t.full ? `🎄 聖誕快樂！大樹全亮了・第 ${lv + 1} 層禮物再 <em>${fmt(t.tiers[lv] - t.total)}</em> 盞`
+    : `第 ${lv + 1} 層：再 <em>${fmt(t.tiers[lv] - t.total)}</em> 盞 → ${TIER_SHORT[lv]}`;
+  const short = lv >= 5 ? '全亮了！' : t.full ? `禮物再 ${fmt(t.tiers[lv] - t.total)} 盞` : `再 ${fmt(t.tiers[lv] - t.total)} 盞`;
   bar.setAttribute('aria-label', `全站大聖誕樹進度：${lv >= 5 ? '整棵都亮了' : `第 ${lv + 1} 層，再 ${fmt(t.tiers[lv] - t.total)} 盞亮到下一層`}。點了看怎麼玩`);
   bar.innerHTML = `<img src="img/xmas/tree.webp" alt=""><span class="tx"><span class="segs">${segs}</span><span class="long">${txt}</span><span class="short">${short}</span></span><span class="q">?</span>`;
 }
@@ -248,7 +253,9 @@ export function openTree({ onLook } = {}) {
   if (!t?.tiers) return;
   tveil?.remove();
   const look = onLook ?? barLook;
-  const { lv } = bulbState();
+  const { lv } = bulbState(true);
+  const fullNote = lv >= 5 ? '' : t.full ? '<p class="lab">聖誕節到了，大樹先整棵亮起來！還沒亮滿的那幾層，12/31 前大家繼續點燈，點到了一樣拿得到禮物。</p>'
+    : t.full_from ? `<p class="lab">${Number(String(t.full_from).slice(5, 7))}/${Number(String(t.full_from).slice(8, 10))} 聖誕節大樹會整棵亮起來；不過要真的點到那一層的燈數，才拿得到那層的禮物喔。</p>` : '';
   const got = new Set(t.got ?? []);
   tveil = document.createElement('div');
   tveil.className = 'snow-veil';
@@ -263,7 +270,7 @@ export function openTree({ onLook } = {}) {
       <div><img src="img/l-07-xmas.webp" alt=""><b>寵物島小遊戲</b><small>釣魚、澆果樹、烤點心</small></div></div>
     <p class="lab">每亮滿一層，賺過 1 片雪花的人都拿到那層的禮物</p>
     <ol class="xlv">${TIERS.map(([n, img], i) => `<li class="${i < lv ? 'done' : i === lv ? 'now' : ''}"><img src="${img}" alt=""><b>第 ${i + 1} 層</b><span>${n}</span><em>${got.has(i + 1) ? '✓ 已拿到' : i < lv ? '✓ 已亮' : i === lv ? `${fmt(t.total)} / ${fmt(t.tiers[i])}` : `${fmt(t.tiers[i])} 盞`}</em></li>`).join('')}</ol>
-    <p class="mine">你一共點了 <b>${fmt(t.mine)}</b> 盞，今天 <b>${fmt(t.mine_today)}</b> 盞。${t.mine > 0 ? '' : '賺到 1 片雪花就算參加！'}</p>
+    ${fullNote}<p class="mine">你一共點了 <b>${fmt(t.mine)}</b> 盞，今天 <b>${fmt(t.mine_today)}</b> 盞。${t.mine > 0 ? '' : '賺到 1 片雪花就算參加！'}</p>
     ${got.has(2) ? `<label class="xhat"><input type="checkbox" data-snow-hat${hatOn() ? ' checked' : ''}> 寵物島的夥伴戴聖誕帽</label>` : ''}
     <div class="row end">${canCard() ? '<button type="button" class="ghost" data-card>寄聖誕卡給朋友</button>' : ''}${look ? '<button type="button" class="btn go" data-look>去看大樹</button>' : '<button type="button" class="btn go" data-close>知道了</button>'}</div>
   </div>`;
@@ -279,7 +286,7 @@ export function openTree({ onLook } = {}) {
 export function treeHtml() {
   const t = tree();
   if (!t?.tiers || !(st.on || st.ended)) return '';
-  const { lv } = treeLevel();
+  const { lv } = treeLevel(true);
   const next = t.tiers[lv];
   const got = new Set(t.got ?? []);
   return `<div class="fac xtree-card"><h3>全站大聖誕樹</h3>
