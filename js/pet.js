@@ -63,6 +63,8 @@ const myPet = () => state?.pets?.find((p) => p.active) ?? null;
 const petById = (id) => state?.pets?.find((p) => p.id === id) ?? null;
 // 大地圖雪山島（js/park.js）要知道帶哪隻夥伴去滑雪：照顧中的那隻，沒有就第一隻
 export const skiPet = () => myPet() ?? state?.pets?.[0] ?? null;
+// 寵物運動會（js/sports.js）選手名單：所有夥伴
+export const allPets = () => state?.pets ?? [];
 const speciesName = (code) => state?.species?.find((s) => s.code === code)?.name ?? '';
 const item = (code) => state?.items?.find((i) => i.code === code);
 // 圖：img/pet/<種類>/<階段>-<動作>.webp（PT 系列動作表切出來的）
@@ -505,6 +507,7 @@ function openScene({ select, say: first } = {}) {
     <p class="hint">拖曳可以看整座島，兩指或滾輪放大縮小；按住寵物或蛋可以搬到別的地方</p>
     <div class="zoom" aria-label="放大縮小"><button type="button" data-zoom="1.25" aria-label="放大">＋</button><button type="button" data-zoom="0.8" aria-label="縮小">－</button></div>
     ${snow.petButtons()}
+    <button type="button" class="sports-btn" data-sports aria-label="寵物運動會"><img src="img/sports/gate.webp" alt=""><b>運動會</b></button>
     <div class="dock"><div class="pals-s"></div><nav class="bar" aria-label="照顧"></nav></div>
     <div class="bagpop" hidden></div>
     <div class="deco-top" hidden></div>
@@ -554,6 +557,10 @@ function openScene({ select, say: first } = {}) {
     if (g?.kind === 'pet') { try { state = await api.me(); } catch { /* 下次再讀 */ } }
     paintSnowDock();
   } }));
+  $('[data-sports]', layer)?.addEventListener('click', async () => {
+    const { openSports } = await import('./sports.js');
+    openSports({ pets: state?.pets ?? [], selected: myPet()?.id ?? selected });
+  });
   $('[data-snow-ski]', layer)?.addEventListener('click', async () => {
     const { openSki } = await import('./ski.js');
     openSki({ pet: myPet() ?? petById(selected), onClose: paintSnowDock });

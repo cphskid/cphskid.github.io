@@ -418,6 +418,13 @@ export const snow = {
   card:    () => ccall('park_snow_card_done'),   // 第一次寄聖誕卡送 5 片（只一次）
 };
 
+// ---------- 寵物運動會（supabase/park_sports.sql） ----------
+export const sports = {
+  me:     () => ccall('park_sports_me'),
+  ghosts: (maps) => ccall('park_sports_ghosts', { p_maps: maps, p_n: 4 }),
+  done:   (cup, runs, pts, medal) => ccall('park_sports_done', { p_cup: cup, p_runs: runs, p_pts: pts, p_medal: medal }),
+};
+
 // ---------- 公共交誼廳＋同伴圈（supabase/park_lounge.sql） ----------
 // 孩子打開樂園時叫一次（這週第一次來就分圈）。state：{lounge, grade, no, size, real}；沒裝 SQL、不是學生是 null
 export const lounge = {
