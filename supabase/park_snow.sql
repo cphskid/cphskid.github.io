@@ -22,6 +22,11 @@ alter table public.park_snow_cfg add column if not exists tree_tiers int[] not n
 alter table public.park_snow_cfg alter column tree_tiers set default '{1500,4000,8000,13000,20000}';
 -- 2026-11-27 下修（只改還是舊預設的；測試庫自己設的小數字不動）
 update public.park_snow_cfg set tree_tiers = '{1500,4000,8000,13000,20000}' where tree_tiers = '{3000,8000,15000,25000,40000}';
+-- 2026-12-02 再下修（問題回報 #114 貓咪；正式 12/2 累計約 2,100、每天約 260，照舊門檻 12/31 只到第 3 層）：12/25 前約可亮到第 4 層
+alter table public.park_snow_cfg alter column tree_tiers set default '{1500,3000,5000,7000,9000}';
+update public.park_snow_cfg set tree_tiers = '{1500,3000,5000,7000,9000}' where tree_tiers = '{1500,4000,8000,13000,20000}';
+-- 聖誕節起大樹「看起來」整棵亮（Chuck 2026-12-02）：只是樣子，沒亮滿的那層禮物還是要真的點到門檻才拿得到（12/31 前都算）
+alter table public.park_snow_cfg add column if not exists tree_full_from date not null default '2026-12-25';
 alter table public.park_snow_cfg enable row level security;
 revoke all on public.park_snow_cfg from public, anon, authenticated;
 
@@ -268,6 +273,7 @@ begin
       'learn_today', exists (select 1 from public.park_snow_ledger s where s.student_id = v_me and s.kind = 'learn' and s.day = v_today and s.amount > 0),
       'makeups', case when v_me is null then 0 else public.park_snow_makeups(v_me) end),
     'tree', jsonb_build_object('total', public.park_snow_tree_total(), 'tiers', to_jsonb(c.tree_tiers), 'fresh', to_jsonb(v_new),
+      'full', v_today >= c.tree_full_from, 'full_from', c.tree_full_from,
       'got', coalesce((select jsonb_agg(tier order by tier) from public.park_snow_tree_got where student_id = v_me), '[]'),
       'mine', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0), 0),
       'mine_today', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0 and day = v_today), 0)),
