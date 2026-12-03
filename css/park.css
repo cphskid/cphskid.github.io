@@ -92,12 +92,12 @@ body[data-scene=map] #sea{transition:transform .4s ease-out,top .45s cubic-bezie
 .topbar{position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:16px;z-index:5}
 .ribbon{width:400px;height:116px;display:grid;place-items:center;padding-bottom:30px;background:url(../img/ui/ribbon.webp) center/100% 100% no-repeat;font:900 30px/1 var(--f-body);color:#fff;text-shadow:0 2px 0 #8e1d14,0 0 6px rgba(120,20,10,.5);filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));margin-top:-14px}
 .hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font:700 18px/1 var(--f-body);color:var(--cream);background:rgba(20,70,110,.5);padding:10px 18px;border-radius:99px;white-space:nowrap;z-index:5;pointer-events:none}
-.pan{position:absolute;top:50%;width:84px;height:84px;margin-top:-42px;border:0;padding:0;background:center/contain no-repeat;cursor:pointer;z-index:5;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3));transition:transform .2s cubic-bezier(.34,1.7,.5,1)}
+button.pan{position:absolute;top:50%;width:84px;height:84px;margin-top:-42px;border:0;padding:0;background:center/contain no-repeat;cursor:pointer;z-index:5;filter:drop-shadow(0 8px 10px rgba(0,0,0,.3));transition:transform .2s cubic-bezier(.34,1.7,.5,1)}
 #pan-l{background-image:url(../img/ui/arrow-left.webp)}
 #pan-r{background-image:url(../img/ui/arrow-right.webp);animation:nudge 1.6s ease-in-out infinite}
 @keyframes nudge{0%,100%{translate:0}50%{translate:8px}}
-.pan:hover,.pan:focus-visible{transform:scale(1.1);outline:none}
-.pan:focus-visible{filter:drop-shadow(0 0 0 4px #ffd66e) drop-shadow(0 8px 10px rgba(0,0,0,.3))}
+button.pan:hover,button.pan:focus-visible{transform:scale(1.1);outline:none}
+button.pan:focus-visible{filter:drop-shadow(0 0 0 4px #ffd66e) drop-shadow(0 8px 10px rgba(0,0,0,.3))}
 #pan-l{left:18px} #pan-r{right:18px}
 /* 放大縮小：左邊、往左箭頭下面（右下有滴答、底部有功能列） */
 #zoom{position:absolute;left:18px;top:calc(50% + 58px);z-index:5;display:flex;flex-direction:column;gap:8px}
@@ -895,14 +895,15 @@ body[data-scene="map"] #hud{display:block}
   #fb-btn{left:154px;bottom:12px;padding:8px 10px;font-size:20px}
   #fb-btn b{display:none}
   .env-tag{left:auto;right:10px;top:110px;bottom:auto;font-size:13px;padding:5px 8px}
-  .pan{width:52px;height:52px;margin-top:-26px}
+  button.pan{width:52px;height:52px;margin-top:-26px}
   #pan-l{left:6px} #pan-r{right:6px}
   #zoom{left:6px;top:calc(50% + 34px);gap:6px}
   /* 手機直拿：左邊常有島名牌，＋－ 放右邊（往右箭頭下面、滴答上面） */
   @media (orientation:portrait){#zoom{left:auto;right:6px;align-items:flex-end}}
   /* 手機直拿：地圖改一大塊後島分布在整個畫面，畫面中間的左右箭頭一定壓到島（2026-11-27 Chuck iPhone 截圖：壓在鐘塔、城堡名牌）。
      手指拖就能移動，箭頭收起來；邊邊被切到一半的島就是「還有東西」的提示 */
-  @media (orientation:portrait) and (hover:none){.pan{display:none!important}}
+  @media (orientation:portrait) and (hover:none){button.pan{display:none!important}}
+  /* ↑ 只能收地圖的左右箭頭（button.pan）：寵物島的鏡頭層也叫 .pan，2026-12-01 起手機直拿整座寵物島被藏起來、只剩一片藍（#119） */
   #zoom button{width:44px;height:44px;font-size:24px;border-radius:12px}
   #zoom #zoom-all{min-width:44px;height:36px;padding:0 6px;font-size:13px}
   #tick{right:4px;bottom:2px;gap:2px}
