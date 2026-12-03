@@ -17,6 +17,7 @@ import * as playlog from './playlog.js';
 import { settle, warm } from './warm.js';
 import { mark } from './perf.js';
 import './sw-register.js';
+import './fireworks.js';
 
 mark('程式下載好');
 
@@ -656,6 +657,7 @@ function showMap({ animate = true } = {}) {
   paintPassBtn(); paintDock(); paintQuiz();
   snd.music('MU-01'); snd.ambience('SE-16');
   const stamped = account.current().profile?.unseen?.length;
+  setTimeout(tryFwShow, 1500);
   snd.sfx('SE-15');
   if (stamped) setTimeout(() => snd.sfx('SE-19'), 700);
   say(stamped ? 'cheer' : 'wave', greeting());
@@ -837,12 +839,49 @@ function paintSnow() {
   const msg = snow.freshText();
   if (msg && msg !== snowShown && !select.hidden) { snowShown = msg; say('cheer', msg); snd.sfx('SE-19'); }
 }
+// ---------- 全站聖誕煙火（js/fireworks.js；12/24～1/6，日期在 park_snow_cfg）----------
+// 每天第一次進大地圖放開場秀、天空隨機放（17:00～24:00 變密）、點空白的天空或海面自己放一發；有視窗開著就不放
+const FW = window.ParkFireworks;
+const mapFree = () => document.body.dataset.scene === 'map' && !select.hidden && veil.hidden
+  && ['#pass', '#acct', '#petroom', '#shop', '#wardrobe'].every((s) => !$(s) || $(s).hidden) && !document.querySelector('.park-fw-show');
+if (FW) {
+  FW.setSound((code, gain) => snd.sfx(code, gain));
+  FW.mount(world);
+  // 畫布放在 #world（地圖）最上面；按鈕和視窗在後面的 #ui，會蓋過煙火
+  const fwCv = world.querySelector('canvas.park-fw');
+  fwCv.style.zIndex = 'auto';
+  FW.ambient(true, { paused: () => !mapFree(), first: 6000 });
+  // 夜間大秀（17:00～24:00）：海面暗一點，煙火才看得清楚
+  const dusk = document.createElement('div');
+  dusk.className = 'fw-dusk';
+  world.insertBefore(dusk, fwCv);
+  const night = () => document.body.classList.toggle('fw-night', FW.active() && FW.isNight());
+  night(); setInterval(night, 60000);
+  world.addEventListener('click', (e) => {
+    if (dragged || !mapFree() || e.target.closest('button, a, input, .isle, #hud > *, [role="dialog"]')) return;
+    FW.tap(e.clientX, e.clientY);
+  });
+}
+function tryFwShow() { if (FW && mapFree()) FW.maybeShow(); }
+function paintFwBtn() {
+  const b = $('#fw-btn');
+  if (!b || !FW) return;
+  b.hidden = !FW.inRange();
+  b.querySelector('b').textContent = FW.off() ? '煙火：關' : '煙火：開';
+  b.setAttribute('aria-pressed', String(!FW.off()));
+}
+$('#fw-btn')?.addEventListener('click', () => {
+  FW.setOff(!FW.off()); paintFwBtn();
+  if (!FW.off()) FW.launch(null, null, { gain: 0.6 });
+});
 async function loadSnow(w) {
   // 大聖誕樹全站都看得到（老師、爸媽登入也看得到）；沒登入就不讀
   if (!w || w.kind === 'guest') { snow.set({ on: false, ended: false, tree: null }); paintSnow(); return; }
   await snow.load();
   snd.setSeason(snow.on() ? 'xmas' : null);   // 活動期間大廳多兩首聖誕歌（MU-57、MU-58）
   paintSnow();
+  paintFwBtn();
+  setTimeout(tryFwShow, 1200);
 }
 addEventListener('park:snow', paintSnow);
 function openCard(z) {
@@ -979,7 +1018,7 @@ gearBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   gearMenu.hidden = !gearMenu.hidden;
   gearBtn.setAttribute('aria-expanded', String(!gearMenu.hidden));
-  paintDock();
+  paintDock(); paintFwBtn();
 });
 fbBtn.addEventListener('click', closeGear);
 // 換音樂：大廳只有一首聽久會膩，讓小朋友自己挑（存在這台裝置）

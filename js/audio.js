@@ -78,13 +78,13 @@ function out(gain) {
 }
 
 // ---------- 音效 ----------
-export function sfx(code) {
+export function sfx(code, gain = 1) {
   if (mode === 'off') return;
   const a = audio();
   if (!a || a.state !== 'running') return;
   load(code).then((buf) => {
     if (!buf || mode === 'off') return;
-    const g = out(VOL.se);
+    const g = out(VOL.se * gain);
     if (!g) return;
     const s = a.createBufferSource();
     s.buffer = buf;

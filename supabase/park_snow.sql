@@ -27,6 +27,12 @@ alter table public.park_snow_cfg alter column tree_tiers set default '{1500,3000
 update public.park_snow_cfg set tree_tiers = '{1500,3000,5000,7000,9000}' where tree_tiers = '{1500,4000,8000,13000,20000}';
 -- 聖誕節起大樹「看起來」整棵亮（Chuck 2026-12-02）：只是樣子，沒亮滿的那層禮物還是要真的點到門檻才拿得到（12/31 前都算）
 alter table public.park_snow_cfg add column if not exists tree_full_from date not null default '2026-12-25';
+-- 全站煙火（js/fireworks.js，2026-12-03 Chuck）：fw_from～fw_to 每天開場秀＋大地圖天空煙火；ny_from～ny_to 開場秀改「新年快樂 2027」（持續一週）
+--   測試庫想先看：update park_snow_cfg set fw_from = current_date
+alter table public.park_snow_cfg add column if not exists fw_from date not null default '2026-12-24';
+alter table public.park_snow_cfg add column if not exists fw_to   date not null default '2027-01-06';
+alter table public.park_snow_cfg add column if not exists ny_from date not null default '2026-12-31';
+alter table public.park_snow_cfg add column if not exists ny_to   date not null default '2027-01-06';
 alter table public.park_snow_cfg enable row level security;
 revoke all on public.park_snow_cfg from public, anon, authenticated;
 
@@ -274,6 +280,8 @@ begin
       'makeups', case when v_me is null then 0 else public.park_snow_makeups(v_me) end),
     'tree', jsonb_build_object('total', public.park_snow_tree_total(), 'tiers', to_jsonb(c.tree_tiers), 'fresh', to_jsonb(v_new),
       'full', v_today >= c.tree_full_from, 'full_from', c.tree_full_from,
+      'fw', jsonb_build_object('from', c.fw_from, 'to', c.fw_to, 'ny_from', c.ny_from, 'ny_to', c.ny_to,
+                               'special', public.park_snow_tree_total() >= c.tree_tiers[5]),
       'got', coalesce((select jsonb_agg(tier order by tier) from public.park_snow_tree_got where student_id = v_me), '[]'),
       'mine', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0), 0),
       'mine_today', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0 and day = v_today), 0)),

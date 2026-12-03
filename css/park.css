@@ -2304,3 +2304,8 @@ body.ski-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 .xtree-help [data-card]{font:700 19px/1 var(--f-body);background:#d23b3b;color:#fff;border:0;border-radius:999px;padding:13px 20px;cursor:pointer;box-shadow:0 4px 0 #8e2020;margin-right:auto}
 .xtree-help [data-card]:hover,.xtree-help [data-card]:focus-visible{background:#e04848;outline:3px solid #ffd76a;outline-offset:2px}
 .xtree-help [data-card]::before{content:'💌 '}
+
+/* 全站聖誕煙火（js/fireworks.js）：17:00～24:00 夜間大秀時海面暗一點（只在大地圖） */
+.fw-dusk{position:absolute;inset:0;pointer-events:none;background-color:rgba(12,16,60,.5);opacity:0;transition:opacity 1.5s}
+body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
+#gear-menu #fw-btn[aria-pressed="false"]{opacity:.7}
