@@ -316,6 +316,10 @@ begin
   insert into public.park_snow_ski as k (student_id, best, runs) values (v_me, greatest(coalesce(p_dist, 0), 0), 1)
   on conflict (student_id) do update set best = greatest(k.best, excluded.best), runs = k.runs + 1, updated_at = now()
   returning best, runs into v_best, v_n;
+  -- 共用活動排行榜（park_board.sql）：活動期間滑最遠榜；還沒裝那份就跳過
+  if to_regprocedure('public.park_board_put(uuid,text,integer,jsonb)') is not null then
+    perform public.park_board_put(v_me, 'ski-xmas26', greatest(coalesce(p_dist, 0), 0), null);
+  end if;
   if public.park_today() between c.starts and c.ends then
     v_got := public.park_snow_give(v_me, 'ski:' || public.park_today() || ':' || v_n, 'ski', least(greatest(coalesce(p_snow, 0), 0), 40), public.park_today());
   end if;

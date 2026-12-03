@@ -7,6 +7,9 @@
 import * as auth from './auth.js';
 import * as playlog from './playlog.js';
 import { sfx } from './audio.js';
+import * as boards from './boards.js';
+// 共用活動排行榜（park_board.sql）：每張圖一個週榜，id＝'sports-'＋地圖 id
+const boardOf = (mapId) => `sports-${mapId}`;
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,6 +55,7 @@ async function petArt(species, stage) {
 }
 
 export function close() {
+  boards.closeModal();
   cancelAnimationFrame(raf); raf = 0;
   keyOff?.(); keyOff = null;
   dropCanvas();
@@ -92,7 +96,8 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     veil.innerHTML = `<div class="sp-box sp-pick" role="dialog" aria-modal="true" aria-label="寵物運動會">
       <button class="x" data-close aria-label="關閉"></button>
       <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會・${esc(C.name)}</h2>
-        <p>選一隻夥伴上場，連比 4 場，照名次拿分數，總分前三名拿獎盃！</p><p class="sp-cupstate"></p></div></div>
+        <p>選一隻夥伴上場，連比 4 場，照名次拿分數，總分前三名拿獎盃！</p><p class="sp-cupstate"></p>
+        <p><button type="button" class="ghost small" data-bd-open>🏆 這週排行</button></p></div></div>
       <ol class="sp-maps">${C.maps.map((m) => `<li><b>${esc(m.name)}</b><span>${EV_NAME[m.ev]}</span></li>`).join('')}</ol>
       <h3>誰要上場？</h3>
       <div class="sp-pets">${pets.map((p) => `<button type="button" class="sp-pet${p.id === pick?.id ? ' on' : ''}" data-pet="${p.id}">
@@ -108,19 +113,33 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       veil.querySelectorAll('.sp-pet').forEach((x) => x.classList.toggle('on', x === b));
     }; });
     $('[data-go]', veil).onclick = () => { sfx('SE-01'); startCup(); };
+    openBoardBtn();
+  }
+  // 「這週排行」：4 張圖各一個榜；按某人旁邊的「挑戰」→ 帶他的影子比一盃
+  function openBoardBtn() {
+    veil.querySelectorAll('[data-bd-open]').forEach((b) => {
+      b.onclick = () => boards.openModal(boardOf(C.maps[0].id), {
+        onChallenge: pets.length ? (id, nick) => { sfx('SE-01'); startCup({ id, nick }); } : null,
+      });
+    });
   }
 
-  async function startCup() {
-    veil.innerHTML = '<div class="sp-loading"><img src="img/sports/gate.webp" alt=""><p>選手進場中…</p></div>';
+  // vs：{id, nick} 從排行榜按「挑戰」指定的對手
+  async function startCup(vs = null) {
+    veil.innerHTML = `<div class="sp-loading"><img src="img/sports/gate.webp" alt=""><p>${vs ? `${esc(vs.nick)} 的影子進場中…` : '選手進場中…'}</p></div>`;
     const ids = C.maps.map((m) => m.id);
-    const [ghosts, art] = await Promise.all([auth.sports.ghosts(ids).catch(() => ({})), petArt(pick.species, pick.stage || 1)]);
-    // 對手：先挑同學（紀錄越多張圖越先），不夠用樂園選手補到 4 位
+    const [ghosts, art, foe] = await Promise.all([auth.sports.ghosts(ids).catch(() => ({})), petArt(pick.species, pick.stage || 1),
+      vs ? auth.sports.rival(vs.id, ids).catch(() => ({})) : null]);
+    // 對手：先挑同學（紀錄越多張圖越先），不夠用樂園選手補到 4 位；指定挑戰的那位一定排第一個
     const byNick = new Map();
-    for (const id of ids) for (const g of ghosts?.[id] ?? []) {
+    const add = (id, g) => {
       const o = byNick.get(g.nick) ?? { nick: g.nick, species: g.species, stage: g.stage, name: g.name, runs: {} };
       o.runs[id] = g; byNick.set(g.nick, o);
-    }
-    const rivals = [...byNick.values()].sort((a, b) => Object.keys(b.runs).length - Object.keys(a.runs).length).slice(0, 4)
+    };
+    for (const id of ids) for (const g of foe?.[id] ?? []) add(id, g);
+    for (const id of ids) for (const g of ghosts?.[id] ?? []) if (!byNick.has(g.nick) || byNick.get(g.nick).runs[id] == null) add(id, g);
+    const foeNick = foe && Object.values(foe)[0]?.[0]?.nick;
+    const rivals = [...byNick.values()].sort((a, b) => (b.nick === foeNick) - (a.nick === foeNick) || Object.keys(b.runs).length - Object.keys(a.runs).length).slice(0, 4)
       .map((o) => ({ ...o, label: `${o.nick} 的${o.name || SPECIES[o.species] || '夥伴'}`, friend: true }));
     const bots = Object.keys(SPECIES).filter((s) => s !== pick.species).sort(() => Math.random() - 0.5);
     while (rivals.length < 4) {
@@ -187,9 +206,24 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       me = await auth.sports.done(cup, runs, mine.pts, medal);
       const s = $('.sp-save', veil);
       if (s) s.textContent = me?.newMedal ? '新的獎盃！你的最好成績和影子紀錄都存好了，同學比賽時會看到你的夥伴。' : '紀錄存好了！破紀錄的那幾場，同學比賽時會看到你的影子。';
+      showRanks();
     } catch (e) {
       const s = $('.sp-save', veil); if (s) s.textContent = `紀錄沒存到：${e.message}`;
     }
+  }
+
+  // 比完：這週每張圖在同伴圈第幾名（2026-12-03 共用活動排行榜）
+  async function showRanks() {
+    C.maps.forEach((m) => boards.forget(boardOf(m.id)));
+    const got = await Promise.all(C.maps.map((m) => boards.get(boardOf(m.id)).catch(() => null)));
+    const box = $('.sp-final', veil);
+    if (!box || got.every((b) => !b)) return;
+    const where = got.find((b) => b)?.circle ? '同伴圈' : got.find((b) => b)?.name || '班上';
+    const items = C.maps.map((m, i) => got[i]?.me ? `<li><b>${esc(m.name)}</b><span>第 ${got[i].me.rank} 名・${boards.fmt(got[i].board.unit, got[i].me.score)}</span></li>` : '').join('');
+    if (!items) return;
+    $('.sp-save', box)?.insertAdjacentHTML('afterend', `<div class="bd-top"><h4>🏆 這週在${esc(where)}的名次</h4><ol class="sp-wk">${items}</ol>
+      <button type="button" class="ghost small" data-bd-open>看排行</button></div>`);
+    openBoardBtn();
   }
 
   intro();
