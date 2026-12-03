@@ -704,7 +704,7 @@ function paintFacilities(c, open = false) {
   if (!p) return;
   const on = new Set(c.facilities);
   const list = facilities
-    .filter((f) => f.status !== 'hidden' && f.code !== 'quiz')   // 時光試煉島不用開放，出卷就能寫
+    .filter((f) => f.status !== 'hidden' && f.code !== 'quiz' && f.code !== 'events')   // 時光試煉島不用開放，出卷就能寫；樂園活動只是勳章頁
     .map((f) => ({ ...f, fit: fits(f, gradesOf(c)) }))
     .sort((a, b) => (b.fit - a.fit) || 0);
   const nOn = list.filter((f) => on.has(f.code)).length;

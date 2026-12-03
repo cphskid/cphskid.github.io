@@ -10,6 +10,7 @@ import * as traveller from './traveller.js';
 import * as passport from './passport.js';
 import { sfx } from './audio.js';
 import * as snow from './snow.js';
+import * as boards from './boards.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -195,6 +196,10 @@ function boardTabs() {
   if (auth.lounge.state?.lounge) list.push({ code: '~', name: '同伴圈' }, { code: '*', name: '全樂園' });
   return list;
 }
+boards.setScopes(boardTabs);   // 活動排行榜（js/boards.js）用同一份範圍分頁
+// 「活動」分頁（2026-12-03 共用活動排行榜）：有活動開著才出現；裡面再選哪個榜（雪橇峰、運動會各圖）
+const EVENT_KIND = { id: 'event', name: '活動' };
+let boardEvent = null;
 // 切分頁不重建對話框（2026-11-06 Chuck：每點一下都像關掉再打開）：外框只在第一次打開時彈出來，
 // 之後只換分頁的亮暗和下面的名單；載入時舊名單留著變淡。看過的分頁留 1 分鐘，切回去馬上出來。
 const boardCache = new Map();   // 'code|kind' → { b, at }
@@ -204,16 +209,21 @@ export async function openBoard(code = boardCode ?? boardTabs().find((c) => c.pr
   if (!code) return;
   boardCode = code;
   boardKind = kind;
-  const k = KINDS.find((x) => x.id === kind) ?? KINDS[0];
   const tabs = boardTabs();
+  const evs = boardOpen() ? (boards.liveNow() ?? []) : await boards.live();
+  const kindList = evs.length ? [...KINDS, EVENT_KIND] : KINDS;
+  const k = kindList.find((x) => x.id === kind) ?? KINDS[0];
   if (!boardOpen()) {
     const cls = tabs.length > 1 ? `<nav class="tabs cls" aria-label="班級">${tabs.map((c) => `<button type="button" class="tab" data-cls="${esc(c.code)}">${esc(c.name)}</button>`).join('')}</nav>` : '';
-    const kinds = `<nav class="tabs kinds" role="tablist" aria-label="比什麼">${KINDS.map((x) => `<button type="button" role="tab" class="tab" data-kind="${x.id}">${x.name}</button>`).join('')}</nav>`;
-    show(`<div class="wallet board" role="dialog" aria-modal="true" aria-label="班級排行"><button class="x" data-close aria-label="關閉"></button><h2>🏆 班級排行</h2>${cls}${kinds}<div class="bbody"><p class="tip">排行載入中…</p></div></div>`);
+    const kinds = `<nav class="tabs kinds" role="tablist" aria-label="比什麼">${kindList.map((x) => `<button type="button" role="tab" class="tab" data-kind="${x.id}">${x.name}</button>`).join('')}</nav>`;
+    show(`<div class="wallet board" role="dialog" aria-modal="true" aria-label="班級排行"><button class="x" data-close aria-label="關閉"></button><h2>🏆 班級排行</h2>${cls}${kinds}<div class="evs"></div><div class="bbody"><p class="tip">排行載入中…</p></div></div>`);
     bindBoard();
   }
   layer.querySelectorAll('[data-cls]').forEach((t) => t.classList.toggle('on', t.dataset.cls === code));
   layer.querySelectorAll('[data-kind]').forEach((t) => { const on = t.dataset.kind === k.id; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+  if (k.id === 'event') return paintEventBoard(code, evs);
+  const evBox = layer.querySelector('.evs');
+  if (evBox) evBox.innerHTML = '';
   const body = layer.querySelector('.bbody');
   const key = `${code}|${k.id}`;
   const hit = boardCache.get(key);
@@ -244,6 +254,35 @@ export async function openBoard(code = boardCode ?? boardTabs().find((c) => c.pr
   body.innerHTML = `<p class="tip">${about}${k.tip}頭像旁邊是每個人的代表勳章，點一下看名片。</p>
     ${rows ? `<ol class="rank">${rows}</ol>` : '<p class="tip">還沒有人上榜，第一個就是你！</p>'}
     ${mine}`;
+  body.querySelectorAll('[data-card]').forEach((li) => { li.onclick = () => { close(); passport.openCard(li.dataset.card); }; });
+}
+// 活動分頁：上面一排選哪個榜，下面名單（js/boards.js 畫，跟班級排行同一個樣子）
+async function paintEventBoard(code, evs) {
+  if (!evs.some((e) => e.id === boardEvent)) boardEvent = evs[0]?.id;
+  const evBox = layer.querySelector('.evs');
+  if (evBox) {
+    // 第一排：哪個活動（同一組算一個）；第二排：同一組裡有好幾個榜（運動會 4 張圖）才出現
+    const grpOf = (e) => e.grp || e.id;
+    const cur = evs.find((e) => e.id === boardEvent);
+    const groups = evs.filter((e, i) => evs.findIndex((x) => grpOf(x) === grpOf(e)) === i);   // 每組拿第一個榜
+    const sub = evs.filter((e) => grpOf(e) === grpOf(cur));
+    evBox.innerHTML = `<nav class="tabs evtabs" aria-label="哪個活動">${groups.map((e) => `<button type="button" class="tab${grpOf(e) === grpOf(cur) ? ' on' : ''}" data-ev="${esc(e.id)}">${e.art ? `<img src="${esc(e.art)}" alt="">` : ''}${esc(e.grp_name || e.name)}</button>`).join('')}</nav>
+      ${sub.length > 1 ? `<nav class="tabs evsub" aria-label="哪一個">${sub.map((e) => `<button type="button" class="tab${e.id === boardEvent ? ' on' : ''}" data-ev="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</nav>` : ''}`;
+    evBox.querySelectorAll('[data-ev]').forEach((t) => { t.onclick = () => { boardEvent = t.dataset.ev; openBoard(boardCode, 'event'); }; });
+  }
+  const body = layer.querySelector('.bbody');
+  const want = boardEvent;
+  body.classList.add('busy');
+  let b;
+  try { b = await boards.get(want, code); } catch (err) {
+    if (boardCode !== code || boardKind !== 'event' || boardEvent !== want || !boardOpen()) return;
+    body.classList.remove('busy');
+    body.innerHTML = `<p class="note bad">${esc(err.message)}</p>`;
+    return;
+  }
+  if (boardCode !== code || boardKind !== 'event' || boardEvent !== want || !boardOpen()) return;
+  body.classList.remove('busy');
+  body.innerHTML = `${boards.bodyHtml(b, { card: true })}<p class="tip">頭像旁邊是每個人的代表勳章，點一下看名片。</p>`;
   body.querySelectorAll('[data-card]').forEach((li) => { li.onclick = () => { close(); passport.openCard(li.dataset.card); }; });
 }
 function bindBoard() {

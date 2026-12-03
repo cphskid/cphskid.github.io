@@ -95,6 +95,11 @@ begin
     on conflict (student_id, map) do update set score = excluded.score, species = excluded.species, stage = excluded.stage,
       pet_name = excluded.pet_name, trace = excluded.trace, updated_at = now()
      where (public.park_sports_map_low(v_map) and excluded.score < b.score) or (not public.park_sports_map_low(v_map) and excluded.score > b.score);
+    -- 共用活動排行榜（park_board.sql）：每張圖一個週榜；還沒裝那份就跳過
+    if to_regprocedure('public.park_board_put(uuid,text,integer,jsonb)') is not null then
+      perform public.park_board_put(v_me, 'sports-' || v_map, v_score,
+        jsonb_build_object('species', r->>'species', 'stage', least(greatest(coalesce((r->>'stage')::int, 1), 1), 3), 'name', left(r->>'name', 20)));
+    end if;
   end loop;
   select * into v_prev from public.park_sports_cups where student_id = v_me and cup = p_cup;
   insert into public.park_sports_cups as c (student_id, cup, medal, best_pts, plays, golds)
@@ -105,6 +110,25 @@ begin
 end;
 $$;
 
+-- 排行榜上按「挑戰他」：指定那位同學當影子對手（他每張圖最好那次）。同學（park_mates），或兩邊都有開同伴圈（全樂園榜看得到的人）才行
+-- 回傳跟 park_sports_ghosts 一樣的形狀：{map: [{nick, species, stage, name, score, trace}]}
+create or replace function public.park_sports_rival(p_student uuid, p_maps text[])
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id();
+begin
+  if v_me is null or p_student is null or p_student = v_me then return '{}'::jsonb; end if;
+  if not (p_student in (select public.park_mates(v_me)) or (public.park_lounge_on(v_me) and public.park_lounge_on(p_student))) then
+    return '{}'::jsonb;
+  end if;
+  return coalesce((select jsonb_object_agg(b.map, jsonb_build_array(jsonb_build_object('nick', s.nickname, 'species', b.species, 'stage', b.stage,
+                                                                                         'name', b.pet_name, 'score', b.score, 'trace', b.trace)))
+                     from public.park_sports_best b join public.students s on s.id = b.student_id
+                    where b.student_id = p_student and b.map = any(p_maps)), '{}'::jsonb);
+end;
+$$;
+
+revoke all on function public.park_sports_rival(uuid, text[]) from public;
+grant execute on function public.park_sports_rival(uuid, text[]) to authenticated;
 revoke all on function public.park_sports_me() from public;
 revoke all on function public.park_sports_ghosts(text[], int) from public;
 revoke all on function public.park_sports_done(text, jsonb, int, int) from public;

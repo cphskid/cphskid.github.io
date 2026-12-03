@@ -12,6 +12,8 @@ import * as auth from './auth.js';
 import * as playlog from './playlog.js';
 let leave = null;
 import * as snow from './snow.js';
+import * as boards from './boards.js';
+const BOARD = 'ski-xmas26';   // 共用活動排行榜（park_board.sql）：聖誕活動期間滑最遠
 import { sfx, music, nowMusic } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -63,10 +65,19 @@ export async function openSki({ pet, onClose } = {}) {
         ${ab ? `<li class="ab">✨ ${esc(ab[1])}</li>` : ''}
       </ul>
       <p class="best">我的最遠紀錄：<b>${s?.ski?.best ?? 0}</b> 公尺・今天滑雪雪花 ${s?.today?.ski ?? 0}/${s?.caps?.ski ?? 12}</p>
+      <div data-bd-slot></div>
       <div class="row end"><button type="button" class="btn" data-go>開始滑！</button></div>
     </div>`;
     $('[data-close]', veil).onclick = () => { close(); music(prevMu); onClose?.(); };
     $('[data-go]', veil).onclick = play;
+    // 同伴圈前 3 名＋我第幾名（2026-12-03 共用活動排行榜）；榜沒裝或活動結束就不顯示
+    const slot = $('[data-bd-slot]', veil);
+    boards.topHtml(BOARD).then((h) => {
+      if (!h || !slot.isConnected) return;
+      slot.innerHTML = h;
+      const b = $('[data-bd-open]', slot);
+      if (b) b.onclick = () => boards.openModal(BOARD);
+    });
   }
 
   function play() {
@@ -474,6 +485,7 @@ export async function openSki({ pet, onClose } = {}) {
       const d = dist();
       let r = null, err = null;
       try { r = await auth.snow.ski(S.snow, d); snow.set(r); } catch (e) { err = e.message; }
+      boards.forget(BOARD);   // 名次可能變了
       cancelAnimationFrame(raf);
       dropCanvas();
       const s = snow.state();
@@ -484,4 +496,4 @@ export async function openSki({ pet, onClose } = {}) {
     }
   }
 }
-export function close() { leave?.(); leave = null; unbind?.(); cancelAnimationFrame(raf); dropCanvas(); veil?.remove(); veil = null; imgs = {}; document.body.classList.remove('ski-on'); }
+export function close() { boards.closeModal(); leave?.(); leave = null; unbind?.(); cancelAnimationFrame(raf); dropCanvas(); veil?.remove(); veil = null; imgs = {}; document.body.classList.remove('ski-on'); }
