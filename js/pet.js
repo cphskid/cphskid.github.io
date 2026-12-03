@@ -2170,7 +2170,7 @@ function dress(a) {
   $('.tag', a.el).textContent = p.name;
   // 全站大聖誕樹第 2 層：夥伴戴聖誕帽（js/snow.js；孩子可以在村莊的大樹卡關掉）
   const hat = $('.body .hat', a.el);
-  if (snow.hasHat() && !hat) $('.body', a.el).insertAdjacentHTML('beforeend', '<img class="hat" src="img/xmas/hat.webp" alt="">');
+  if (snow.hasHat() && !hat) { $('.body', a.el).insertAdjacentHTML('beforeend', '<img class="hat" src="img/xmas/hat.webp" alt="" hidden>'); fitHat(a); }
   else if (!snow.hasHat() && hat) hat.remove();
   const mark = p.active ? MARK[m] ?? '' : '';
   const bub = $('.bub', a.el);
@@ -2213,8 +2213,23 @@ function setPose(a, pose) {
   a.pose = pose;
   const src = art(a.p.species, a.p.stage, pose);
   const p = loadImg(src);
-  if (p.done || !a.img.getAttribute('src')) { a.img.src = src; return; }
-  p.then(() => { if (a.pose === pose && a.el.isConnected) a.img.src = src; });
+  if (p.done || !a.img.getAttribute('src')) { a.img.src = src; a.shown = src; fitHat(a); return; }
+  p.then(() => { if (a.pose === pose && a.el.isConnected) { a.img.src = src; a.shown = src; fitHat(a); } });
+}
+// 聖誕帽戴在頭上（#116 貓咪「寵物帽子像貼紙」：原本每隻、每個動作都貼在同一個位置）。
+// data/pet-heads.json：每張動作圖的頭在哪（Gemini 標的，在 1000×1000 的正方形框裡）[頭中間 x, 帽沿 y, 頭寬, 頭歪幾度]；
+// 沒有資料的圖（翻滾這類頭朝下的）帽子先收起來。左右翻面（--f）由 CSS 處理。
+let heads = null;
+function fitHat(a) {
+  const hat = $('.body .hat', a.el);
+  if (!hat) return;
+  if (!heads) { heads = fetch('data/pet-heads.json').then((r) => r.json()).catch(() => ({})); }
+  if (heads.then) { heads.then((h) => { heads = h; if (a.el.isConnected) fitHat(a); }); return; }
+  const key = (a.shown ?? a.img.getAttribute('src') ?? '').replace(/^.*img\/pet\/|\.webp$/g, '');
+  const h = heads[key];
+  hat.hidden = !h;
+  if (!h) return;
+  hat.style.cssText = `--hx:${h[0] / 10};--hy:${h[1] / 10};--hw:${h[2] / 10};--ht:${h[3]}`;
 }
 function place(a) {
   a.el.style.left = (a.x * GW) + 'px';
