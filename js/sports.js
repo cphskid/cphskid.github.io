@@ -207,7 +207,7 @@ function play(map, players, onEnd) {
   const cv = $('canvas', veil), ctx = cv.getContext('2d');
   cvNow = cv;
   let W = 0, H = 0, dpr = 1;
-  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  const fit = () => { dpr = Math.min(2, devicePixelRatio || 1); W = veil.clientWidth || innerWidth; H = veil.clientHeight || innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
   fit();
   addEventListener('resize', fit);
   const bgP = img(`img/sports/${map.id}.webp`);
@@ -329,7 +329,9 @@ function play(map, players, onEnd) {
     function trip(msg) { if (P.stun > 0) return; P.stun = 0.75; P.g = 0.35; P.red = 0; P.v *= 0.35; sfx('SE-02'); setGoal(msg); }
 
     function draw() {
-      const ppm = Math.min(W / 10, H * 0.11), groundY = H * 0.72, laneH = Math.max(14, Math.min((H * 0.25) / players.length, ppm * 0.5));
+      // 直拿畫面窄：一公尺放大一點，夥伴和欄架才看得清楚；橫拿矮螢幕：跑道往上收，別被下面的說明和跳鈕蓋住
+      const ppm = Math.min(W / (H > W ? 7.5 : 10), H * 0.11), laneH = Math.max(14, Math.min((H * 0.25) / players.length, ppm * 0.5));
+      const groundY = Math.min(H * 0.72, H - (H <= 480 ? 86 : H > W ? 132 : 0) - players.length * laneH);
       const cam = P.x - (W * 0.32) / ppm;
       drawBg(cam * ppm * 0.35);
       // 跑道
@@ -376,7 +378,7 @@ function play(map, players, onEnd) {
       zone(0, 0.7, '#f3d36b'); zone(0.7, 1.0, '#58c46b'); zone(1.0, 1.25, '#e8574a');
       ctx.fillStyle = '#5a3a1e'; ctx.fillRect(bx + bw * Math.min(1.25, P.g) / 1.25 - 3, by - 6, 6, bh + 12);
       // 進度條（每位選手跑到哪）
-      const px = 16, pw = W - 32, py = H - 14;
+      const px = bx, pw = bw, py = by + bh + 16;
       ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(px, py - 3, pw, 6);
       rx.forEach((x) => { ctx.fillStyle = '#8a8a8a'; ctx.beginPath(); ctx.arc(px + pw * Math.min(1, x / L), py, 5, 0, 7); ctx.fill(); });
       ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.arc(px + pw * Math.min(1, P.x / L), py, 7, 0, 7); ctx.fill();
@@ -455,7 +457,7 @@ function play(map, players, onEnd) {
     }
     function draw() {
       drawBg(0);
-      const groundY = H * 0.8, ppm = Math.min(H * 0.32, W * 0.22);   // 1 公尺幾 px
+      const groundY = H * 0.8, ppm = Math.min(H * 0.32, W * (H > W ? 0.28 : 0.22));   // 1 公尺幾 px（直拿畫面窄，放大一點）
       const barX = W * 0.58;
       const tEl = $('[data-t]', veil); if (tEl) tEl.textContent = `第 ${Math.min(3, J.n + 1)} 跳 / 3・最好 ${J.best ? J.best + ' 公分' : '—'}`;
       // 墊子
