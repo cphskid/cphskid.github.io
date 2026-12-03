@@ -2370,3 +2370,8 @@ body.sports-on #petroom .pisle .view{visibility:hidden}
 .sp-pick .row.end{position:sticky;bottom:-14px;margin:10px -16px -14px;padding:10px 16px 12px;background:linear-gradient(rgba(255,244,220,0),#fff4dc 30%)}
 @media (max-width:720px){.pisle .sports-btn{top:auto;right:auto;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 158px)}}
 @media (max-height:480px){.sp-trophy img{width:80px;height:80px}.sp-mapimg{height:110px}.sp-goalbar{bottom:calc(env(safe-area-inset-bottom) + 8px);font-size:14px;padding:6px 10px}.sp-jumpbtn{bottom:calc(env(safe-area-inset-bottom) + 8px);width:72px;height:72px;font-size:24px}}
+
+/* 全站聖誕煙火（js/fireworks.js）：17:00～24:00 夜間大秀時海面暗一點（只在大地圖） */
+.fw-dusk{position:absolute;inset:0;pointer-events:none;background-color:rgba(12,16,60,.5);opacity:0;transition:opacity 1.5s}
+body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
+#gear-menu #fw-btn[aria-pressed="false"]{opacity:.7}

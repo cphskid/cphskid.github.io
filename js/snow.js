@@ -14,6 +14,9 @@ export const state = () => st;
 export const on = () => !!st?.on;
 export async function load() {
   try { st = await auth.snow.me(); } catch { st = null; }
+  // 全站煙火的日期與特別款（js/fireworks.js 存起來，其他遊戲也讀得到）
+  const fw = st?.tree?.fw;
+  if (fw) window.ParkFireworks?.configure({ from: fw.from, to: fw.to, nyFrom: fw.ny_from, nyTo: fw.ny_to, special: !!fw.special });
   return st;
 }
 export function set(s) { if (s) st = { ...st, ...s }; dispatchEvent(new CustomEvent('park:snow', { detail: st })); }
