@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/park.css">
 </head>
 <body>
+<div id="pass" class="pass-layer" hidden></div>
 <div id="world"><div id="sea"></div><div id="stage">
   <section class="scene" id="select"><div id="map" style="width:1600px"><div class="layer" style="--d:0" id="isles">
     <button class="isle" style="left:50px;top:330px;width:430px"><div class="bob"><div class="lift"><img class="art" src="img/l-01.webp" alt=""></div></div></button>
@@ -140,7 +141,7 @@ if (q.get('sports')) {
   const tr = (sec, L) => { const a = []; for (let t = 0; t < sec + .2; t += .2) a.push(Math.round(Math.min(L, L * Math.max(0, t - .6) / (sec - .6)) * 10)); return a; };
   Object.assign(auth.sports, {
     me: async () => ({ cups, best }),
-    ghosts: async () => ({ 'meadow-run': [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 1150, trace: tr(11.5, 60) }],
+    ghosts: async () => ({ 'meadow-run': [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 2650, trace: tr(26.5, 260) }],
       'garden-jump': [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 96 }, { nick: '小樹', species: 'kitten', stage: 3, name: '咪咪', score: 128 }],
       'brook-run': [{ nick: '小樹', species: 'kitten', stage: 3, name: '咪咪', score: 1420, trace: tr(14.2, 64) }], 'windmill-jump': [] }),
     done: async (cup, runs, pts, medal) => { const prev = cups[cup]?.medal ?? 0; cups[cup] = { medal: Math.max(prev, medal), best: pts, plays: (cups[cup]?.plays ?? 0) + 1 }; return { cups, best, newMedal: medal > prev }; },
@@ -162,7 +163,8 @@ if (q.get('trav')) {
   await traveller.load();
 }
 if (q.get('isle')) pet.open();
-if (q.get('go')) { const { openSports } = await import('./js/sports.js'); openSports({ pets: pet.allPets(), selected: 1 }); }
+// &buff=run|jump|swim|happy：選到的夥伴吃了點心
+if (q.get('go')) { const { openSports } = await import('./js/sports.js'); const b = q.get('buff'); openSports({ pets: pet.allPets().map((p) => (b ? { ...p, buff: b, buff_until: new Date(Date.now() + 3e6).toISOString() } : p)), selected: 1 }); }
 </script>
 </body>
 </html>

@@ -2403,3 +2403,5 @@ body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 .board .tabs.evsub .tab{font-size:14px;padding:6px 12px;border-width:2px}
 .bd-top .ghost,.sp-box .ghost.small,.bd-box .ghost{font:800 15px/1 var(--f-body);background:#fff;border:2px solid var(--cream-2);border-radius:999px;padding:8px 14px;color:var(--wood);cursor:pointer}
 .bd-top .ghost:hover,.sp-box .ghost.small:hover,.bd-box .ghost:hover{border-color:var(--wood)}
+.sp-pet .sp-buff{background:#fff1b8;border-radius:999px;padding:0 6px;color:#a35a00}
+.sp-buffnote{color:#a35a00;font-weight:900}

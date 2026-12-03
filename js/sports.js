@@ -1,4 +1,5 @@
 // 寵物運動會（2026-12-02 Chuck：派對遊戲風的盃賽。選一隻自己的夥伴，一盃連比 4 張圖，照名次給分拿金銀銅盃）
+// 0.87.0（2026-12-03）：草原跑道、小溪邊改成背後視角跑酷（dashRace，改版提案 https://claude.ai/artifact/XTHuK2oqTYx4fcBuUwMYbP ）；點心加成 buff 接上。
 // 第一版：草原盃＝衝刺跨欄 2 張（草原跑道、小溪邊）＋跳高 2 張（花園跳台、風車山丘）。提案 doc https://claude.ai/artifact/5qwCLCjXZXB4DuRSzD7nZT
 //   衝刺跨欄：點畫面讓夥伴跑，速度條保持在綠色最快；點太快衝進紅色會絆倒。欄架靠近時往上滑（或按「跳」）跳過去；小溪邊多了水窪，要跑夠快再跳才跳得過。
 //   跳高：按住蓄力、在綠區放開，共 3 跳，橫桿每次升高，取跳過的最高那一下；風車山丘有陣風，綠區會上下晃。
@@ -19,7 +20,12 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const GOOD = { run: ['puppy', 'deer', 'leopard-cat'], jump: ['kitten', 'magpie', 'dragon'], swim: ['bear', 'unicorn'], sniff: ['hamster', 'pangolin', 'leaf-butterfly', 'ant-princess'] };
 const SPECIES = { puppy: '小狗', kitten: '小貓', hamster: '黃金鼠', bear: '黑熊', magpie: '藍鵲', deer: '梅花鹿', pangolin: '穿山甲',
   'leopard-cat': '石虎', dragon: '小火龍', unicorn: '獨角獸', 'leaf-butterfly': '枯葉蝶', 'ant-princess': '小蟻公主' };
-const EV_NAME = { run: '衝刺跨欄', jump: '跳高' };
+const EV_NAME = { dash: '跑酷衝刺', jump: '跳高' };
+// 寵物島點心的加成（park_pets.buff，petgames.js BUFF）在運動會的效果
+const BUFF_RUN = { run: '🍊 跑得快：開跑衝刺', jump: '🍎 跳得高', swim: '🐟 游得快：水窪不減速', happy: '🥭 保護泡泡' };
+const BUFF_FOOD = { run: '橘子小蛋糕', jump: '蘋果派', swim: '鮮魚餅乾', happy: '芒果布丁' };
+const BUFF_TIP = { run: '開跑先衝刺 3 秒，胡蘿蔔加速更久', jump: '跑酷跳得久一點，跳高最多多 10 公分', swim: '踩到水窪不會變慢', happy: '第一次撞到不會跌倒；跳高多一次機會' };
+const buffOf = (p) => (p?.buff && (!p.buff_until || Date.parse(p.buff_until) > Date.now()) ? p.buff : null);
 // 能力 0.55～0.95：擅長 +0.2、每長大一階 +0.1
 export const ability = (species, stage, ev) => Math.min(0.95, (GOOD[ev]?.includes(species) ? 0.75 : 0.55) + 0.1 * ((stage || 1) - 1));
 const stars = (ab) => Math.max(1, Math.min(5, Math.round(ab * 5)));
@@ -28,18 +34,16 @@ const starHtml = (n) => `<span class="sp-stars" aria-label="${n} 顆星">${'★'
 // 盃與地圖（id 要和 park_sports.sql 的 park_sports_map_ok 一致）
 export const CUPS = {
   meadow: { name: '草原盃', maps: [
-    { id: 'meadow-run', ev: 'run', name: '草原跑道', len: 60, items: [9, 16, 23, 30, 37, 44, 51].map((x) => ({ k: 'h', x })),
-      goal: '點畫面讓牠跑，速度條保持在綠色', tip: '欄架來了就往上滑，或按「跳」' },
+    { id: 'meadow-run', ev: 'dash', name: '草原跑道', len: 260, seed: 11, bg: 'bg-meadow', hz: 0.36, puddles: 0.08,
+      goal: '左右滑換跑道，往上滑跳、往下滑蹲', tip: '吃胡蘿蔔會加速，漂亮閃過有「完美」，連續閃過跑更快' },
     { id: 'garden-jump', ev: 'jump', name: '花園跳台', goal: '按住蓄力，指針到綠色時放開', tip: '跳過橫桿就破紀錄，橫桿會越來越高' },
-    { id: 'brook-run', ev: 'run', name: '小溪邊', len: 64,
-      items: [{ k: 'h', x: 9 }, { k: 'p', x: 15, w: 2.6 }, { k: 'h', x: 21 }, { k: 'h', x: 26 }, { k: 'p', x: 32, w: 3.2 },
-              { k: 'h', x: 39 }, { k: 'p', x: 45, w: 3.6 }, { k: 'h', x: 52 }, { k: 'h', x: 57 }],
-      goal: '水窪要先跑快一點再跳，才跳得過', tip: '欄架之間變近了，節奏要穩' },
+    { id: 'brook-run', ev: 'dash', name: '小溪邊', len: 280, seed: 23, bg: 'bg-brook', hz: 0.55, puddles: 0.45,
+      goal: '水窪會變慢！跳過去或換跑道', tip: '障礙越後面越密，看準了再滑' },
     { id: 'windmill-jump', ev: 'jump', name: '風車山丘', wind: true, goal: '有風！綠區會上下晃，看準了再放開', tip: '看右上角的風向袋，風小的時候比較好抓' },
   ] },
 };
 const POINTS = [10, 8, 6, 4, 2];
-const low = (ev) => ev === 'run';     // 分數越小越好
+const low = (ev) => ev === 'run' || ev === 'dash';     // 分數越小越好
 
 let veil = null, raf = 0, cvNow = null, leave = null, keyOff = null;
 function dropCanvas() { if (cvNow) { cvNow.width = 0; cvNow.height = 0; cvNow = null; } }   // iPhone canvas 記憶體要歸零才會放掉
@@ -102,18 +106,25 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       <h3>誰要上場？</h3>
       <div class="sp-pets">${pets.map((p) => `<button type="button" class="sp-pet${p.id === pick?.id ? ' on' : ''}" data-pet="${p.id}">
           <img src="img/pet/${esc(p.species)}/${p.stage || 1}-idle.webp" alt=""><b>${esc(p.name || SPECIES[p.species] || '夥伴')}</b>
-          <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small><small>跳 ${starHtml(stars(ability(p.species, p.stage, 'jump')))}</small></button>`).join('')}</div>
+          <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small><small>跳 ${starHtml(stars(ability(p.species, p.stage, 'jump')))}</small>${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心・${Math.max(1, Math.round((Date.parse(p.buff_until) - Date.now()) / 60000))} 分</small>` : ''}</button>`).join('')}</div>
+      <p class="sp-note sp-buffnote"></p>
       <p class="sp-note">星星越多越擅長；夥伴長越大越厲害。對手是同學們最好那一次的影子紀錄。</p>
       <div class="row end"><button type="button" class="btn" data-go>出發比賽！</button></div>
     </div>`;
-    paintPick();
+    paintPick(); paintBuff();
     $('[data-close]', veil).onclick = done;
     veil.querySelectorAll('[data-pet]').forEach((b) => { b.onclick = () => {
       pick = pets.find((p) => String(p.id) === b.dataset.pet); sfx('SE-01');
-      veil.querySelectorAll('.sp-pet').forEach((x) => x.classList.toggle('on', x === b));
+      veil.querySelectorAll('.sp-pet').forEach((x) => x.classList.toggle('on', x === b)); paintBuff();
     }; });
     $('[data-go]', veil).onclick = () => { sfx('SE-01'); startCup(); };
     openBoardBtn();
+  }
+  // 選到的夥伴吃了點心：說加成是什麼；沒吃：提醒去烤爐做點心
+  function paintBuff() {
+    const el = $('.sp-buffnote', veil); if (!el) return;
+    const b = buffOf(pick);
+    el.textContent = b ? `${pick.name || SPECIES[pick.species]}吃了${BUFF_FOOD[b]}：${BUFF_TIP[b]}` : '去寵物島的烤爐做點心給夥伴吃，比賽會更厲害喔！';
   }
   // 「這週排行」：4 張圖各一個榜；按某人旁邊的「挑戰」→ 帶他的影子比一盃
   function openBoardBtn() {
@@ -147,7 +158,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       rivals.push({ nick: null, species: sp, stage: 1 + Math.floor(Math.random() * 3), name: null, runs: {}, label: `${SPECIES[sp]}選手`, friend: false });
     }
     await Promise.all(rivals.map(async (r) => { r.art = await petArt(r.species, r.stage); }));
-    const players = [{ me: true, label: pick.name || SPECIES[pick.species], species: pick.species, stage: pick.stage || 1, art, pts: 0 },
+    const players = [{ me: true, label: pick.name || SPECIES[pick.species], species: pick.species, stage: pick.stage || 1, art, pts: 0, buff: buffOf(pick) },
       ...rivals.map((r) => ({ ...r, pts: 0 }))];
     const results = [];
     let i = 0;
@@ -165,7 +176,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       <p class="sp-n">第 ${n} 場 / 共 ${C.maps.length} 場</p>
       <div class="sp-mapimg" style="background-image:url(img/sports/${map.id}.webp)"><b>${esc(map.name)}</b><span>${EV_NAME[map.ev]}</span></div>
       <p class="sp-goal">${esc(map.goal)}</p><p class="sp-tip">${esc(map.tip)}</p>
-      ${innerHeight > innerWidth ? '<p class="sp-tip">手機橫著拿，看得比較遠喔！</p>' : ''}
+      ${map.ev === 'jump' && innerHeight > innerWidth ? '<p class="sp-tip">手機橫著拿，看得比較遠喔！</p>' : ''}
       <div class="row end"><button type="button" class="btn" data-go>開始！</button></div></div>`;
     $('[data-go]', veil).onclick = () => { sfx('SE-01'); go(); };
   }
@@ -235,7 +246,6 @@ function play(map, players, onEnd) {
   veil.innerHTML = `<canvas class="sp-cv"></canvas>
     <div class="sp-hud"><b data-title>${esc(map.name)}</b><span data-t></span></div>
     <p class="sp-goalbar" data-goal>${esc(map.goal)}</p>
-    ${map.ev === 'run' ? '<button type="button" class="sp-jumpbtn" data-jump aria-label="跳">跳</button>' : ''}
     <button class="x" data-quit aria-label="離開比賽"></button>`;
   dropCanvas();
   const cv = $('canvas', veil), ctx = cv.getContext('2d');
@@ -253,7 +263,7 @@ function play(map, players, onEnd) {
     onEnd(myScore, trace, row);
   };
   const setGoal = (t) => { const g = $('[data-goal]', veil); if (g && g.textContent !== t) { g.textContent = t; g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); } };
-  if (map.ev === 'run') runRace(); else jumpEvent();
+  if (map.ev === 'dash') dashRace(); else jumpEvent();
 
   // 背景：照高度鋪滿，左右鏡像接起來就不會有接縫
   function drawBg(scroll = 0) {
@@ -286,149 +296,262 @@ function play(map, players, onEnd) {
     ctx.lineWidth = size / 6; ctx.strokeStyle = '#5a3a1e'; ctx.strokeText(t, W / 2, y); ctx.fillStyle = color; ctx.fillText(t, W / 2, y);
   }
 
-  // ===== 衝刺跨欄 =====
-  function runRace() {
-    const me = players[0];
-    const L = map.len, items = map.items.map((o) => ({ ...o, down: [] }));
-    const ab = ability(me.species, me.stage, 'run');
-    const vmax = 5.5 + 3 * ab;                 // 公尺/秒
-    const P = { x: 0, v: 0, y: 0, vy: 0, g: 0, red: 0, stun: 0, splash: 0, t: 0, done: null, trace: [], tr: 0, step: 0, firstHurdle: true };
-    // 對手：同學有紀錄就照影子重播，沒有就照他的夥伴能力模擬一條
-    const rivals = players.slice(1).map((p) => {
+  // ===== 背後視角跑酷（2026-12-03 改版：取代側面的衝刺跨欄）=====
+  // 夥伴自己往前跑；左右滑換跑道、上滑（或點一下）跳過欄架、下滑蹲過彩旗拱門、木箱要換道閃開。
+  // 胡蘿蔔／加速板會加速；連續漂亮閃過有「完美」連擊。賽道每個人都一樣（照 map.seed 排），成績才公平、能上排行榜。
+  function dashRace() {
+    const me = players[0], L = map.len;
+    const ab = ability(me.species, me.stage, 'run'), buff = me.buff;
+    const vmax = 9 + 2.5 * ab;                                   // 公尺/秒
+    const JD = buff === 'jump' ? 0.78 : 0.62, DD = 0.55;           // 跳、蹲多久
+    const course = buildCourse(map);
+    ['SE-209', 'SE-210', 'SE-211', 'SE-212', 'SE-213', 'SE-214', 'SE-215', 'SE-216', 'SE-217', 'SE-218'].forEach((c) => sfx(c, 0));   // 先載好，第一下才不會慢半拍
+    const art = { ...me.art };
+    const P = { x: 0, v: 0, lane: 0, lf: 0, jt: -1, dt: -1, stun: 0, inv: 0, boost: buff === 'run' ? 3 : 0, splash: 0,
+      shield: buff === 'happy', t: 0, done: null, trace: [], tr: 0, combo: 0, best: 0, laneAt: -9, sq: 0 };
+    // 對手：同學有「這種新跑道」的影子就重播，舊的側面跑法紀錄（長度不同）不用，改照他夥伴的能力模擬
+    const rivals = players.slice(1).map((p, k) => {
       const g = p.runs?.[map.id];
-      if (g?.trace?.length) return { p, trace: g.trace, time: g.score / 100 };
-      const a = ability(p.species, p.stage, 'run'), v = (5.5 + 3 * a) * rnd(0.8, 0.95);
-      const time = 1.2 + L / v + (Math.random() < 0.4 ? 0.8 : 0) + (items.some((o) => o.k === 'p') ? rnd(0.2, 0.8) : 0);
-      const tr = []; for (let t = 0; t < time + 0.2; t += 0.2) tr.push(Math.round(Math.min(L, L * Math.max(0, t - 0.6) / (time - 0.6)) * 10));
-      return { p, trace: tr, time };
+      const lane = [-1, 1, -1, 1][k] ?? 0;
+      if (g?.trace?.length > 10 && g.trace[g.trace.length - 1] >= L * 10 - 5 && g.score / 100 > L / 20) return { p, trace: g.trace, time: g.score / 100, lane };
+      const a = ability(p.species, p.stage, 'run'), v = (9 + 2.5 * a) * rnd(0.86, 0.97);
+      const time = L / v + rnd(0.4, 2.6);
+      const tr = []; for (let t = 0; t < time + 0.2; t += 0.2) tr.push(Math.round(Math.min(L, L * Math.max(0, t - 0.3) / (time - 0.3)) * 10));
+      return { p, trace: tr, time, lane };
     });
-    let count = 3.2, last = performance.now(), started = false, endT = 0;
-    const tap = () => {
+    // 每位選手名次條上的頭像
+    const faces = players.map((p) => p.art?.idle);
+    let count = 2.4, lastBeep = 4, last = performance.now(), acc = 0, slow = 0, stop = 0, shake = 0, endT = 0, flash = 0;
+    const parts = [], pops = [];
+    const tutor = {};           // 這一場第一次遇到某種障礙，畫一個大箭頭教怎麼過
+    const sc = { bg: null, sky: '#9ad7f5', grass: '#8fd14f' };
+    const bgP2 = img(`img/sports/run/${map.bg}.webp`);
+    const PR = {}; ['hurdle', 'arch', 'crates', 'puddle', 'carrot', 'gold-carrot', 'bush', 'finish'].forEach((k) => img(`img/sports/run/${k}.webp`).then((i) => { PR[k] = i; }));
+    bgP2.then((b) => { sc.bg = b; if (!b) return; try { const c = document.createElement('canvas'); c.width = 1; c.height = 2; const x = c.getContext('2d'); x.drawImage(b, b.width / 2, 2, 1, 1, 0, 0, 1, 1); x.drawImage(b, b.width / 2, b.height - 3, 1, 1, 0, 1, 1, 1); const d = x.getImageData(0, 0, 1, 2).data; sc.sky = `rgb(${d[0]},${d[1]},${d[2]})`; sc.grass = `rgb(${d[4]},${d[5]},${d[6]})`; } catch { /* 取不到顏色就用預設 */ } });
+    Promise.all(['back1', 'back2'].map((k) => img(`img/pet/${me.species}/${me.stage}-${k}.webp`))).then(([a, b]) => { art.back1 = a ?? art.walk1; art.back2 = b ?? a ?? art.walk2; });
+    rivals.forEach((r) => { r.art = { ...r.p.art }; Promise.all(['back1', 'back2'].map((k) => img(`img/pet/${r.p.species}/${r.p.stage}-${k}.webp`))).then(([a, b]) => { r.art.back1 = a ?? r.art.walk1; r.art.back2 = b ?? a ?? r.art.walk2; }); });
+
+    // ---- 操作：滑動 / 點一下 / 方向鍵 ----
+    const act = (k) => {
       if (count > 0 || P.done) return;
-      if (P.stun > 0) return;
-      P.g = Math.min(1.25, P.g + 0.18); P.step++;
+      if (k === 'L' || k === 'R') {
+        const to = Math.max(-1, Math.min(1, P.lane + (k === 'L' ? -1 : 1)));
+        if (to !== P.lane) { P.lane = to; P.laneAt = P.t; sfx('SE-212', 0.5); }
+      } else if (k === 'U') {
+        if (P.jt < 0) { P.jt = 0; P.dt = -1; sfx('SE-211'); P.sq = -0.25; }
+      } else if (k === 'D') {
+        if (P.jt >= 0) P.jt = Math.max(P.jt, JD * 0.8);    // 空中往下滑＝快點落地
+        else if (P.dt < 0) { P.dt = 0; sfx('SE-212'); }
+      }
     };
-    const jump = () => {
-      if (count > 0 || P.done || P.stun > 0 || P.y > 0) return;
-      P.vy = 6.3; P.y = 0.001; sfx('SE-02');
-    };
-    let sy = null, jumped = false;
-    cv.addEventListener('pointerdown', (e) => { sy = e.clientY; jumped = false; tap(); });
-    cv.addEventListener('pointermove', (e) => { if (sy != null && !jumped && sy - e.clientY > 30) { jumped = true; jump(); } });
-    const onUp = () => { sy = null; };
+    let g0 = null;
+    cv.addEventListener('pointerdown', (e) => { g0 = { x: e.clientX, y: e.clientY, t: performance.now(), done: false }; });
+    cv.addEventListener('pointermove', (e) => {
+      if (!g0 || g0.done) return;
+      const dx = e.clientX - g0.x, dy = e.clientY - g0.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+      g0.done = true;
+      act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'L' : 'R') : (dy < 0 ? 'U' : 'D'));
+    });
+    const onUp = () => { if (g0 && !g0.done && performance.now() - g0.t < 350) act('U'); g0 = null; };
     addEventListener('pointerup', onUp);
-    const jb = $('[data-jump]', veil);
-    jb.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); jump(); });
     const onKey = (e) => {
       if (e.repeat) return;
-      if (['ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); jump(); }
-      else if (['Space', 'ArrowRight', 'KeyD', 'Enter', 'KeyJ', 'KeyF'].includes(e.code)) { e.preventDefault(); tap(); }
+      const k = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'R', KeyD: 'R', ArrowUp: 'U', KeyW: 'U', Space: 'U', ArrowDown: 'D', KeyS: 'D' }[e.code];
+      if (k) { e.preventDefault(); act(k); }
     };
     addEventListener('keydown', onKey); keyOff = () => { removeEventListener('keydown', onKey); removeEventListener('pointerup', onUp); };
-    const near = () => items.some((o) => o.x - P.x > 0 && o.x - P.x < 2.4);
+
+    // ---- 打擊感小工具 ----
+    const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhone 不支援震動 */ } };
+    const pop = (text, color = '#ffe066', big = 1) => pops.push({ text, color, big, life: 0.9 });
+    const burst = (x, y, n, color, spd = 160, kind = 'dot') => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = spd * rnd(0.4, 1); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.4, life: rnd(0.4, 0.8), c: color, r: rnd(3, 7), kind }); } };
+    const goodMove = (perfect, label) => {
+      P.combo++; P.best = Math.max(P.best, P.combo);
+      if (perfect) { stop = 0.06; P.boost = Math.max(P.boost, 0.5); sfx('SE-209'); buzz(15); pop(label || '完美！', '#ffe066', 1.1); flash = 0.12; burst(view.cx, view.py - view.petH * 0.6, 14, '#ffd23f', 220, 'star'); }
+      if (P.combo > 0 && P.combo % 5 === 0) { pop(`連續 ${P.combo} 個！`, '#7be36a', 1.2); sfx('SE-214'); P.boost = Math.max(P.boost, 1.2); }
+    };
+    const hit = (why) => {
+      if (P.inv > 0) return;
+      if (P.shield) { P.shield = false; P.inv = 0.8; pop('保護泡泡擋住了！', '#9fe0ff'); sfx('SE-215'); burst(view.cx, view.py - view.petH * 0.5, 16, '#bfeaff', 200); return; }
+      P.stun = 0.7; P.inv = 1.2; P.v *= 0.3; P.boost = 0; P.combo = 0; P.jt = -1; P.dt = -1;
+      stop = 0.09; shake = 12; sfx('SE-210'); buzz(70); pop(why, '#fff', 1); burst(view.cx, view.py - 10, 12, '#d9b38c', 180);
+      setGoal('撞到了！看清楚再閃');
+    };
+
+    let view = { cx: 0, py: 0, petH: 0 };
+    function sim(dt) {
+      if (count > 0) {
+        count -= dt;
+        const b = Math.ceil(count / 0.8);
+        if (b !== lastBeep && count > 0) { lastBeep = b; sfx('SE-217'); }
+        if (count <= 0) { sfx('SE-218'); setGoal(map.goal); }
+        return;
+      }
+      if (P.done) return;
+      P.t += dt;
+      P.stun = Math.max(0, P.stun - dt); P.inv = Math.max(0, P.inv - dt); P.boost = Math.max(0, P.boost - dt); P.splash = Math.max(0, P.splash - dt);
+      const target = vmax * (P.stun > 0 ? 0.3 : 1) * (P.boost > 0 ? 1.35 : 1) * (P.splash > 0 ? 0.6 : 1);
+      P.v += (target - P.v) * Math.min(1, dt * (target > P.v ? 2.6 : 6));
+      P.x += P.v * dt;
+      P.lf += Math.sign(P.lane - P.lf) * Math.min(Math.abs(P.lane - P.lf), dt * 9);
+      if (P.jt >= 0) { P.jt += dt; if (P.jt >= JD) { P.jt = -1; P.sq = 0.3; burst(view.cx, view.py, 6, '#e9d3b0', 90); } }
+      if (P.dt >= 0) { P.dt += dt; if (P.dt >= DD) P.dt = -1; }
+      P.sq *= Math.pow(0.002, dt);
+      const y = P.jt >= 0 ? Math.sin(Math.PI * P.jt / JD) : 0;
+      for (const o of course) {
+        if (o.done || o.x - P.x > 0.45) continue;
+        if (P.x - o.x > 0.6) { o.done = true; continue; }
+        if (Math.abs(o.lane - P.lf) > 0.55) continue;
+        if (o.k === 'k' || o.k === 'g') { o.done = true; o.got = true; P.boost = Math.max(P.boost, (o.k === 'g' ? 1.6 : 0.7) * (buff === 'run' ? 1.5 : 1)); sfx('SE-213', 0.6); burst(view.cx, view.py - view.petH * 0.5, o.k === 'g' ? 14 : 6, o.k === 'g' ? '#ffd23f' : '#ff9a3c', 140); if (o.k === 'g') pop('金胡蘿蔔！', '#ffd23f'); continue; }
+        if (o.k === 'b') { o.done = true; P.boost = Math.max(P.boost, 1.4 * (buff === 'run' ? 1.5 : 1)); sfx('SE-214'); pop('加速！', '#ffb21f'); continue; }
+        if (o.k === 'p') { o.done = true; if (y < 0.15 && buff !== 'swim') { P.splash = 0.7; sfx('SE-215'); burst(view.cx, view.py, 14, '#6cc3f0', 170); pop('噗通！', '#bfeaff', 0.9); } else if (buff === 'swim' && y < 0.15) { sfx('SE-215'); pop('游得快！水窪沒影響', '#bfeaff', 0.8); } continue; }
+        o.done = true;
+        if (o.k === 'h') { if (y > 0.35) goodMove(y > 0.8, '完美跳躍！'); else hit('撞到欄架！'); }
+        else if (o.k === 'a') { if (P.dt >= 0) goodMove(P.dt < 0.4, '完美蹲過！'); else hit('撞到拱門！'); }
+        else if (o.k === 'c') hit('撞到木箱！');
+      }
+      // 換道閃過木箱：剛剛 0.35 秒內才換開，算「好險！」
+      for (const o of course) if (o.k === 'c' && !o.near && !o.done && o.x - P.x < 0.3 && Math.abs(o.lane - P.lane) >= 1 && Math.abs(o.lane - P.lf) < 1.4 && P.t - P.laneAt < 0.35) { o.near = true; goodMove(true, '好險！'); }
+      for (const o of course) if (o.k === 'c' && !o.cnt && !o.near && P.x - o.x > 0.6 && Math.abs(o.lane - P.lane) >= 1) { o.cnt = true; }
+      P.tr += dt; if (P.tr >= 0.2) { P.tr -= 0.2; P.trace.push(Math.round(Math.min(L, P.x) * 10)); }
+      if (P.x >= L) { P.done = P.t; P.trace.push(L * 10); slow = 0.9; sfx('SE-216'); buzz([30, 60, 30, 60, 30]); burst(view.cx, view.py - view.petH, 30, '#ffe066', 260, 'star'); }
+      // 左下提示跟著前面最近的障礙走
+      if (P.stun <= 0) {
+        const ah = course.find((o) => !o.done && o.x - P.x > 0 && o.x - P.x < 16 && Math.abs(o.lane - P.lane) < 0.5 && 'hac'.includes(o.k));
+        if (ah) { setGoal({ h: '欄架！往上滑（或點一下）跳過去', a: '彩旗拱門！往下滑蹲過去', c: '木箱！往左或往右滑，換跑道' }[ah.k]); if (!tutor[ah.k] && ah.x - P.x < 12) tutor[ah.k] = { t: 1.6, k: ah.k }; }
+        else if (P.boost > 0) setGoal('加速中！'); else setGoal('吃胡蘿蔔會加速，漂亮閃過有「完美」');
+      }
+    }
 
     function step(now) {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (count > 0) { count -= dt; if (count <= 0) { started = true; sfx('SE-20'); } }
-      else if (!P.done) {
-        P.t += dt;
-        // 速度條：每點一下 +0.18，不點就慢慢掉（一秒點 3 下左右會停在綠色）；超過 1 是紅色，停在紅色太久會絆倒
-        P.g = Math.max(0, P.g - 0.42 * dt);
-        if (P.g > 1.02) { P.red += dt; if (P.red > 0.35) trip('點太快了，絆倒！'); } else P.red = 0;
-        P.stun = Math.max(0, P.stun - dt); P.splash = Math.max(0, P.splash - dt);
-        const target = P.stun > 0 ? 0.6 : vmax * Math.min(1, P.g) * (P.splash > 0 ? 0.45 : 1);
-        P.v += (target - P.v) * Math.min(1, dt * 3.2);
-        if (P.y > 0) { P.vy -= 18 * dt; P.y += P.vy * dt; if (P.y <= 0) { P.y = 0; P.vy = 0; } }
-        P.x += P.v * dt;
-        for (const o of items) {
-          if (o.k === 'h' && !o.down.includes(0) && Math.abs(o.x - P.x) < 0.3 && P.y < 0.5) { o.down.push(0); trip('撞到欄架了！'); }
-          if (o.k === 'p' && P.y <= 0 && P.x > o.x && P.x < o.x + o.w && !o.wet) { o.wet = true; P.splash = 0.8; sfx('SE-02'); setGoal('噗通！跑快一點再跳，才跳得過水窪'); }
-        }
-        P.tr += dt; if (P.tr >= 0.2) { P.tr -= 0.2; P.trace.push(Math.round(Math.min(L, P.x) * 10)); }
-        if (P.x >= L) { P.done = P.t; P.trace.push(L * 10); sfx('SE-20'); endT = 0; }
-        // 目標說明跟著狀況換（進場引導：左下一句話告訴孩子現在要做什麼）
-        if (!P.done && P.stun <= 0 && P.splash <= 0) {
-          const ahead = items.find((o) => o.x - P.x > 0 && o.x - P.x < 3.2);
-          if (ahead) setGoal(ahead.k === 'h' ? '欄架！往上滑或按「跳」' : '水窪！要跑快才跳得過，快到邊邊時跳'); else if (P.g > 1) setGoal('太快了！慢一點，回到綠色'); else if (P.g < 0.6) setGoal('多點幾下，讓速度條到綠色'); else setGoal('保持節奏，綠色最快！');
-        }
-        jb.classList.toggle('hot', near() && P.y <= 0);
-      } else { endT += dt; }
-      draw();
-      if (P.done && endT > 1.6) {
+      const real = Math.min(0.05, (now - last) / 1000); last = now;
+      let dt = real;
+      if (stop > 0) { stop -= real; dt = 0; }
+      if (slow > 0) { slow -= real; dt *= 0.3; }
+      acc += dt;
+      while (acc >= 1 / 120) { sim(1 / 120); acc -= 1 / 120; }
+      if (P.done) endT += real;
+      for (const p of parts) { p.life -= real; p.x += p.vx * real; p.y += p.vy * real; p.vy += 420 * real; }
+      for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
+      for (const p of pops) p.life -= real;
+      while (pops.length && pops[0].life <= 0) pops.shift();
+      for (const k in tutor) if (tutor[k].t > 0) tutor[k].t -= real;
+      shake *= Math.pow(0.001, real); flash = Math.max(0, flash - real);
+      draw(real);
+      if (P.done && endT > 2.2) {
         const row = [{ p: players[0], score: Math.round(P.done * 100) }, ...rivals.map((r) => ({ p: r.p, score: Math.round(r.time * 100) }))].sort((a, b) => a.score - b.score);
         return end(Math.round(P.done * 100), P.trace, row);
       }
       raf = requestAnimationFrame(step);
     }
-    function trip(msg) { if (P.stun > 0) return; P.stun = 0.75; P.g = 0.35; P.red = 0; P.v *= 0.35; sfx('SE-02'); setGoal(msg); }
 
-    function draw() {
-      // 直拿畫面窄：一公尺放大一點，夥伴和欄架才看得清楚；橫拿矮螢幕：跑道往上收，別被下面的說明和跳鈕蓋住
-      const ppm = Math.min(W / (H > W ? 7.5 : 10), H * 0.11), laneH = Math.max(14, Math.min((H * 0.25) / players.length, ppm * 0.5));
-      const groundY = Math.min(H * 0.72, H - (H <= 480 ? 86 : H > W ? 132 : 0) - players.length * laneH);
-      const cam = P.x - (W * 0.32) / ppm;
-      drawBg(cam * ppm * 0.35);
-      // 跑道
-      const lanes = players.length;
-      for (let k = 0; k < lanes; k++) {
-        const y = groundY + k * laneH;
-        ctx.fillStyle = k % 2 ? '#d9764a' : '#e08455'; ctx.fillRect(0, y, W, laneH);
-        ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(0, y, W, 2);
+    function draw(real) {
+      const portrait = H > W;
+      const hy = H * (portrait ? 0.36 : 0.3), py = portrait ? Math.min(H * 0.8, H - 120) : H * 0.86;
+      const LW0 = portrait ? W * 0.33 : Math.min(W * 0.2, H * 0.42);
+      const LW = LW0 * (1 + 0.06 * Math.min(1, P.boost));          // 加速時畫面微微拉寬
+      const cx = W / 2 - P.lf * LW * (portrait ? 0.62 : 0.4);                         // 換道時鏡頭跟一點
+      const D0 = 4.5, S = (d) => D0 / (D0 + d), Y = (d) => hy + (py - hy) * S(d), X = (lane, d) => cx + lane * LW * S(d);
+      const petH = LW * (portrait ? 1.5 : 1.15);
+      view = { cx: X(P.lf, 0), py, petH };
+      ctx.save();
+      if (shake > 0.3) ctx.translate(rnd(-shake, shake), rnd(-shake, shake));
+      // 背景
+      ctx.fillStyle = sc.sky; ctx.fillRect(-20, -20, W + 40, hy + 20); ctx.fillStyle = sc.grass; ctx.fillRect(-20, hy, W + 40, H - hy + 20);
+      if (sc.bg) { const s = Math.max(W / sc.bg.width, H / sc.bg.height), bw = sc.bg.width * s, bh = sc.bg.height * s; ctx.drawImage(sc.bg, (W - bw) / 2, hy - map.hz * bh, bw, bh); }
+      // 跑道：每 4 公尺一深一淺，跑起來看得出速度
+      const dMin = -D0 * 0.6, dMax = 90;
+      const quad = (l1, l2, d1, d2, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(X(l1, d1), Y(d1)); ctx.lineTo(X(l2, d1), Y(d1)); ctx.lineTo(X(l2, d2), Y(d2)); ctx.lineTo(X(l1, d2), Y(d2)); ctx.fill(); };
+      quad(-1.62, 1.62, dMin, dMax, '#e3824f');
+      for (let m = Math.floor((P.x + dMin) / 4) * 4; m < P.x + dMax; m += 4) if (Math.round(m / 4) % 2) quad(-1.62, 1.62, Math.max(dMin, m - P.x), Math.min(dMax, m + 4 - P.x), '#ea9161');
+      ctx.strokeStyle = '#fff';
+      for (const l of [-1.5, -0.5, 0.5, 1.5]) { ctx.lineWidth = Math.abs(l) > 1 ? 5 : 3; ctx.beginPath(); ctx.moveTo(X(l, dMin), Y(dMin)); ctx.lineTo(X(l, dMax), Y(dMax)); ctx.stroke(); }
+      // 起點線
+      if (-P.x > dMin && -P.x < dMax) quad(-1.62, 1.62, -P.x - 0.25, -P.x + 0.25, '#fff');
+      // 要畫的東西：遠的先畫
+      const list = [];
+      for (const o of course) { const d = o.x - P.x; if (d > (o.k === 'p' || o.k === 'b' ? dMin : -0.35) && d < dMax && !o.got && !(o.k === 'b' && o.done)) list.push({ d, o }); }   // 跑過的障礙就不畫，免得擋住夥伴
+      for (let m = Math.floor((P.x + dMin) / 7) * 7; m < P.x + dMax; m += 7) { list.push({ d: m - P.x, deco: 'bush', side: -2.4 - (m % 3) * 0.15 }); list.push({ d: m + 3.5 - P.x, deco: 'bush', side: 2.4 + (m % 2) * 0.2 }); }
+      if (L - P.x < dMax) list.push({ d: L - P.x, deco: 'finish' });
+      rivals.forEach((r) => { const rx = traceAt(r.trace, P.t, L); const d = rx - P.x; if (d > -1 && d < dMax) list.push({ d, ghost: r, rx }); });
+      list.push({ d: 0, me: true });
+      list.sort((a, b) => b.d - a.d || (a.me ? 1 : -1));
+      for (const it of list) {
+        const s = S(it.d), y = Y(it.d);
+        if (it.me) { drawMe(X(P.lf, 0), py, petH); continue; }
+        if (it.deco === 'bush') { const im = PR.bush; if (im) { const h = LW * 0.55 * s, w = h * im.width / im.height; ctx.drawImage(im, X(it.side, it.d) - w / 2, y - h, w, h); } continue; }
+        if (it.deco === 'finish') { const im = PR.finish; if (im) { const w = LW * 3.6 * s, h = w * im.height / im.width; ctx.drawImage(im, X(0, it.d) - w / 2, y - h, w, h); } else quad(-1.62, 1.62, it.d - 0.3, it.d + 0.3, '#222'); continue; }
+        if (it.ghost) { const r = it.ghost, im = Math.floor(it.rx / 0.9) % 2 ? r.art.back2 : r.art.back1; if (im) { const h = petH * 0.92 * s, w = h * im.width / im.height; ctx.globalAlpha = it.d < 1.5 ? 0.3 : 0.42; ctx.drawImage(im, X(r.lane, it.d) - w / 2, y - h, w, h); ctx.globalAlpha = 1; } continue; }
+        const o = it.o, x = X(o.lane, it.d);
+        if (o.k === 'b') { drawPad(o.lane, it.d, S, X, Y, LW); continue; }
+        const def = { h: ['hurdle', 0.95, 0], a: ['arch', 1.05, 0], c: ['crates', 0.9, 0], p: ['puddle', 0.95, 0], k: ['carrot', 0.36, 0.55], g: ['gold-carrot', 0.42, 0.55] }[o.k];
+        const im = PR[def[0]]; if (!im) continue;
+        const w = LW * def[1] * s, h = w * im.height / im.width, bob = o.k === 'k' || o.k === 'g' ? Math.sin(P.t * 6 + o.x) * 4 * s : 0;
+        if (o.k === 'h' && o.done && o.x < P.x + 0.7 && it.d < 0) { /* 過了就不再畫翻倒 */ }
+        ctx.drawImage(im, x - w / 2, y - h - def[2] * LW * s + bob, w, h);
       }
-      ctx.fillStyle = '#7cc35a'; ctx.fillRect(0, groundY + lanes * laneH, W, H);
-      const sx = (x) => (x - cam) * ppm;
-      // 起點、終點線
-      for (const [x, c] of [[0, '#fff'], [L, null]]) {
-        const X = sx(x); if (X < -20 || X > W + 20) continue;
-        if (c) { ctx.fillStyle = c; ctx.fillRect(X - 3, groundY, 6, lanes * laneH); }
-        else for (let k = 0; k < lanes * 2; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#222' : '#fff'; ctx.fillRect(X + j * 8, groundY + k * laneH / 2, 8, laneH / 2); }
-      }
-      // 距離刻度
-      ctx.font = `900 ${Math.max(11, laneH * 0.5)}px system-ui`; ctx.textAlign = 'center';
-      for (let m = 10; m < L; m += 10) { const X = sx(m); if (X > -20 && X < W + 20) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillText(`${m}m`, X, groundY - 6); } }
-      // 障礙（每條跑道都有）＋選手：從後面的跑道畫到前面
-      const rx = rivals.map((r) => traceAt(r.trace, P.t, L));
-      for (let k = lanes - 1; k >= 0; k--) {
-        const foot = groundY + (lanes - 1 - k) * laneH + laneH * 0.85;
-        for (const o of items) {
-          const X = sx(o.x); if (X < -80 || X > W + 80) continue;
-          if (o.k === 'p') { ctx.fillStyle = 'rgba(70,160,230,.85)'; ctx.beginPath(); ctx.ellipse(X + o.w * ppm / 2, foot - laneH * 0.3, o.w * ppm / 2, laneH * 0.42, 0, 0, 7); ctx.fill(); }
-          else hurdle(X, foot, ppm, k === 0 && o.down.includes(0));
-        }
-        if (k === 0) {
-          const pose = P.stun > 0 ? 'land' : P.y > 0 ? 'jump' : P.done ? 'cheer' : P.v > 0.5 ? (Math.floor(P.x * 2.2) % 2 ? 'walk1' : 'walk2') : 'idle';
-          drawPet(players[0].art, pose, sx(P.x), foot - P.y * ppm, ppm * 1.25, 1, players[0].label, true);
-        } else {
-          const r = rivals[k - 1], x = rx[k - 1];
-          const moving = P.t > 0 && x < L;
-          const yJ = moving && items.some((o) => o.k === 'h' && Math.abs(o.x - x) < 0.6) ? 0.45 * ppm : 0;
-          drawPet(r.p.art, x >= L ? 'cheer' : yJ ? 'jump' : moving ? (Math.floor(x * 2.2) % 2 ? 'walk1' : 'walk2') : 'idle', sx(x), foot - yJ, ppm * 1.0, 0.62, r.p.label);
-        }
-      }
-      // 速度條（上方中間）
-      const bw = Math.min(W * 0.5, 340), bx = (W - bw) / 2, by = 58, bh = 18;
-      ctx.fillStyle = 'rgba(255,255,255,.9)'; roundRect(bx - 4, by - 4, bw + 8, bh + 8, 12); ctx.fill();
-      const zone = (a, b, c) => { ctx.fillStyle = c; ctx.fillRect(bx + bw * a / 1.25, by, bw * (b - a) / 1.25, bh); };
-      zone(0, 0.7, '#f3d36b'); zone(0.7, 1.0, '#58c46b'); zone(1.0, 1.25, '#e8574a');
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(bx + bw * Math.min(1.25, P.g) / 1.25 - 3, by - 6, 6, bh + 12);
-      // 進度條（每位選手跑到哪）
-      const px = bx, pw = bw, py = by + bh + 16;
-      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(px, py - 3, pw, 6);
-      rx.forEach((x) => { ctx.fillStyle = '#8a8a8a'; ctx.beginPath(); ctx.arc(px + pw * Math.min(1, x / L), py, 5, 0, 7); ctx.fill(); });
-      ctx.fillStyle = '#ff9a1f'; ctx.beginPath(); ctx.arc(px + pw * Math.min(1, P.x / L), py, 7, 0, 7); ctx.fill();
+      // 速度線
+      if (P.boost > 0 || slow > 0) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * rnd(0.42, 0.6); ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 50), H * 0.55 + Math.sin(a) * (r0 + 50)); ctx.stroke(); } }
+      // 粒子
+      for (const p of parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.c; if (p.kind === 'star') star(p.x, p.y, p.r * 1.4); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); } }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 2.5})`; ctx.fillRect(0, 0, W, H); }
+      // 名次條（上方中間）：每位選手跑到哪
+      const bw = Math.min(W * 0.62, 420), bx = (W - bw) / 2, by = 70;
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; roundRect(bx, by - 5, bw, 10, 5); ctx.fill(); ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(bx + bw - 3, by - 10, 4, 20);
+      const dots = rivals.map((r, k) => ({ f: faces[k + 1], x: traceAt(r.trace, P.t, L), me: false })).concat([{ f: faces[0], x: Math.min(L, P.x), me: true }]);
+      for (const dd of dots) { const X0 = bx + bw * Math.min(1, dd.x / L); ctx.globalAlpha = dd.me ? 1 : 0.75; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X0, by, dd.me ? 15 : 12, 0, 7); ctx.fill(); ctx.lineWidth = dd.me ? 3 : 2; ctx.strokeStyle = dd.me ? '#ff9a1f' : '#5a3a1e'; ctx.stroke(); if (dd.f) { const r = dd.me ? 12 : 10, k = Math.min(r * 2 / dd.f.width, r * 2 / dd.f.height); ctx.save(); ctx.beginPath(); ctx.arc(X0, by, r, 0, 7); ctx.clip(); ctx.drawImage(dd.f, X0 - dd.f.width * k / 2, by - dd.f.height * k / 2, dd.f.width * k, dd.f.height * k); ctx.restore(); } ctx.globalAlpha = 1; }
+      const place = 1 + rivals.filter((r) => traceAt(r.trace, P.t, L) > P.x).length;
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#5a3a1e'; ctx.fillStyle = '#fff';
+      ctx.strokeText(`第 ${place} 名`, W / 2, by + 34); ctx.fillText(`第 ${place} 名`, W / 2, by + 34);
+      // 連擊
+      if (P.combo >= 2) { ctx.textAlign = 'right'; ctx.font = '900 24px system-ui, sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#5a3a1e'; ctx.fillStyle = '#ffb21f'; ctx.strokeText(`連續 ×${P.combo}`, W - 16, by + 58); ctx.fillText(`連續 ×${P.combo}`, W - 16, by + 58); }
+      // 加成圖示
+      if (buff) { ctx.textAlign = 'left'; ctx.font = '900 14px system-ui, sans-serif'; const t = BUFF_RUN[buff] + (buff === 'happy' && !P.shield ? '（用掉了）' : ''); const tw = ctx.measureText(t).width + 16; ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(12, by + 44, tw, 24, 12); ctx.fill(); ctx.fillStyle = '#5a3a1e'; ctx.fillText(t, 20, by + 61); }
+      // 跳出的字
+      for (const p of pops) { const a = Math.min(1, p.life * 3), yy = py - petH * 1.15 - (0.9 - p.life) * 60; ctx.globalAlpha = a; bigTextAt(p.text, view.cx, yy, 30 * p.big * (1 + Math.max(0, p.life - 0.75) * 2), p.color); ctx.globalAlpha = 1; }
+      // 第一次遇到：大箭頭教學
+      for (const k in tutor) { const tt = tutor[k]; if (tt.t <= 0) continue; ctx.globalAlpha = Math.min(1, tt.t * 2) * 0.9; arrowHint(k, W / 2, py - petH * 0.5, P.t); ctx.globalAlpha = 1; }
       const tEl = $('[data-t]', veil); if (tEl) tEl.textContent = `${P.t.toFixed(1)} 秒`;
-      if (count > 0) bigText(count > 0.2 ? String(Math.ceil(count - 0.2)) : '跑！', H * 0.4, 90);
-      else if (P.t < 0.8 && started) bigText('跑！', H * 0.4, 90);
-      if (P.done) bigText(`終點！${P.done.toFixed(2)} 秒`, H * 0.38, 46, '#ffe066');
+      if (count > 0) bigText(count > 0.1 ? String(Math.ceil(count / 0.8)) : '跑！', H * 0.45, 96);
+      else if (P.t < 0.7 && !P.done) bigText('跑！', H * 0.45, 96, '#ffe066');
+      if (P.done) bigText(`終點！${P.done.toFixed(2)} 秒`, H * 0.42, 44, '#ffe066');
     }
-    function hurdle(X, foot, ppm, down) {
-      const h = 0.5 * ppm, w = 0.5 * ppm;
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 2;
-      if (down) { ctx.save(); ctx.translate(X, foot); ctx.rotate(-1.2); ctx.fillStyle = '#e8574a'; ctx.fillRect(-w / 2, -h, w, h * 0.22); ctx.restore(); return; }
-      ctx.fillRect(X - w / 2, foot - h, 4, h); ctx.fillRect(X + w / 2 - 4, foot - h, 4, h);
-      for (let j = 0; j < 4; j++) { ctx.fillStyle = j % 2 ? '#fff' : '#e8574a'; ctx.fillRect(X - w / 2 + j * w / 4, foot - h, w / 4, h * 0.22); }
-      ctx.strokeRect(X - w / 2, foot - h, w, h * 0.22);
+    function drawMe(x, py, petH) {
+      const y = P.jt >= 0 ? Math.sin(Math.PI * P.jt / JD) : 0, duck = P.dt >= 0;
+      const lift = y * petH * 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x, py + 2, petH * 0.26 * (1 - y * 0.35), petH * 0.06 * (1 - y * 0.35), 0, 0, 7); ctx.fill();
+      if (P.inv > 0 && Math.floor(P.inv * 12) % 2) return;
+      const im = P.stun > 0 ? art.land : y > 0 ? (art.back1 ?? art.jump) : (Math.floor(P.x / 0.9) % 2 ? art.back2 : art.back1) ?? art.idle;
+      if (!im) return;
+      let sx = 1 + P.sq * 0.6, sy = 1 - P.sq * 0.6;
+      if (duck) { sx *= 1.18; sy *= 0.62; }
+      if (y > 0) { sx *= 0.94; sy *= 1.08; }
+      const h = petH * sy, w = petH * im.width / im.height * sx;
+      const tilt = (P.lane - P.lf) * -0.25;
+      ctx.save(); ctx.translate(x, py - lift); ctx.rotate(tilt); ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+      if (P.shield) { ctx.strokeStyle = 'rgba(140,210,255,.9)'; ctx.fillStyle = 'rgba(190,235,255,.22)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, py - lift - petH * 0.45, petH * 0.6, 0, 7); ctx.fill(); ctx.stroke(); }
+      if (buff && P.boost > 0) { ctx.globalAlpha = 0.35 + 0.2 * Math.sin(P.t * 20); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(x, py, petH * 0.4, petH * 0.09, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     }
+    function drawPad(lane, d, S, X, Y, LW) {
+      const a = (l, dd) => [X(lane + l, dd), Y(dd)];
+      ctx.fillStyle = 'rgba(255,190,40,.9)'; ctx.beginPath(); [a(-0.38, d - 0.8), a(0.38, d - 0.8), a(0.38, d + 0.8), a(-0.38, d + 0.8)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill();
+      ctx.fillStyle = '#fff6c2';
+      for (let j = 0; j < 3; j++) { const d0 = d - 0.55 + j * 0.45 + ((P.t * 2) % 0.45); ctx.beginPath(); [a(-0.28, d0), a(0, d0 + 0.3), a(0.28, d0), a(0.28, d0 + 0.14), a(0, d0 + 0.44), a(-0.28, d0 + 0.14)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill(); }
+    }
+    function star(x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
+    function arrowHint(k, x, y, t) {
+      const o = Math.sin(t * 8) * 14;
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 5;
+      const arrow = (ax, ay, ang) => { ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(30, 4); ctx.lineTo(12, 4); ctx.lineTo(12, 32); ctx.lineTo(-12, 32); ctx.lineTo(-12, 4); ctx.lineTo(-30, 4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); };
+      if (k === 'h') arrow(x, y - 40 - o, 0);
+      else if (k === 'a') arrow(x, y + 10 + o, Math.PI);
+      else { arrow(x - 70 - o, y, -Math.PI / 2); arrow(x + 70 + o, y, Math.PI / 2); }
+    }
+    function bigTextAt(t, x, y, size, color) { ctx.font = `900 ${size}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = size / 6; ctx.strokeStyle = '#5a3a1e'; ctx.strokeText(t, x, y); ctx.fillStyle = color; ctx.fillText(t, x, y); }
     raf = requestAnimationFrame((t) => { last = t; step(t); });
   }
 
@@ -436,7 +559,8 @@ function play(map, players, onEnd) {
   function jumpEvent() {
     const me = players[0];
     const ab = ability(me.species, me.stage, 'jump');
-    const maxH = 0.6 + 0.9 * ab;              // 公尺：完美時機能跳到的高度
+    const buff = me.buff, TRIES = buff === 'happy' ? 4 : 3;
+    const maxH = 0.6 + 0.9 * ab + (buff === 'jump' ? 0.1 : 0);   // 公尺：完美時機能跳到的高度（吃了蘋果派 +10 公分）
     const rivals = players.slice(1).map((p) => {
       const g = p.runs?.[map.id];
       if (g?.score) return { p, score: g.score };
@@ -462,7 +586,7 @@ function play(map, players, onEnd) {
     keyOff = () => { removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); };
     function nextJump() {
       J.n++;
-      if (J.n >= 3) {
+      if (J.n >= TRIES) {
         const myScore = J.best || 0;
         const row = [{ p: players[0], score: myScore || null }, ...rivals.map((r) => ({ p: r.p, score: r.score }))]
           .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
@@ -478,12 +602,12 @@ function play(map, players, onEnd) {
         if (J.m >= 1) { J.m = 1; J.dir = -1; } if (J.m <= 0) { J.m = 0; J.dir = 1; }
       } else if (J.phase === 'fly') {
         J.anim += dt;
-        if (J.anim > 2.1) {
+        if (J.anim > 1.3) {
           J.heights.push(Math.round(J.h * 100));
           if (J.cleared) { J.best = Math.max(J.best, Math.round(J.h * 100)); J.msg = `過了！跳了 ${Math.round(J.h * 100)} 公分`; sfx('SE-20'); J.bar = Math.max(J.bar, Math.round(J.h * 100)) + 10; }
           else J.msg = J.acc > 0.8 ? '差一點點！' : J.m > zoneC() ? '太晚放開了，早一點' : '太早放開了，晚一點';
           J.phase = 'shown';
-          setGoal(J.n >= 2 ? '點一下看這場成績' : '點一下跳下一跳');
+          setGoal(J.n >= TRIES - 1 ? '點一下看這場成績' : '點一下跳下一跳');
         }
       }
       draw();
@@ -493,12 +617,12 @@ function play(map, players, onEnd) {
       drawBg(0);
       const groundY = H * 0.8, ppm = Math.min(H * 0.32, W * (H > W ? 0.28 : 0.22));   // 1 公尺幾 px（直拿畫面窄，放大一點）
       const barX = W * 0.58;
-      const tEl = $('[data-t]', veil); if (tEl) tEl.textContent = `第 ${Math.min(3, J.n + 1)} 跳 / 3・最好 ${J.best ? J.best + ' 公分' : '—'}`;
+      const tEl = $('[data-t]', veil); if (tEl) tEl.textContent = `第 ${Math.min(TRIES, J.n + 1)} 跳 / ${TRIES}・最好 ${J.best ? J.best + ' 公分' : '—'}`;
       // 墊子
       ctx.fillStyle = '#3b7bd8'; roundRect(barX + 10, groundY - 26, ppm * 0.9, 30, 10); ctx.fill();
       // 橫桿與架子
       const barY = groundY - J.bar / 100 * ppm;
-      const knocked = J.phase !== 'ready' && J.phase !== 'charge' && !J.cleared && J.anim > 1.0;
+      const knocked = J.phase !== 'ready' && J.phase !== 'charge' && !J.cleared && J.anim > 0.6;
       ctx.fillStyle = '#fff'; ctx.fillRect(barX - 4, groundY - 1.9 * ppm, 8, 1.9 * ppm); ctx.fillRect(barX + 40, groundY - 1.9 * ppm, 8, 1.9 * ppm);
       if (knocked) { ctx.save(); ctx.translate(barX, groundY - 8); ctx.rotate(0.15); ctx.fillStyle = '#e8574a'; ctx.fillRect(0, 0, 70, 7); ctx.restore(); }
       else for (let j = 0; j < 6; j++) { ctx.fillStyle = j % 2 ? '#fff' : '#e8574a'; ctx.fillRect(barX - 6 + j * 10, barY - 4, 10, 7); }
@@ -522,8 +646,8 @@ function play(map, players, onEnd) {
       let x = startX, y = groundY, pose = 'idle';
       if (J.phase === 'fly') {
         const a = J.anim;
-        if (a < 0.7) { x = startX + (takeoff - startX) * (a / 0.7); pose = Math.floor(a * 10) % 2 ? 'walk1' : 'walk2'; }
-        else if (a < 1.6) { const u = (a - 0.7) / 0.9; x = takeoff + (landX - takeoff) * u; y = groundY - (J.h * ppm) * 4 * u * (1 - u) * 1.0; pose = 'jump'; }
+        if (a < 0.42) { x = startX + (takeoff - startX) * (a / 0.42); pose = Math.floor(a * 16) % 2 ? 'walk1' : 'walk2'; }
+        else if (a < 0.96) { const u = (a - 0.42) / 0.54; x = takeoff + (landX - takeoff) * u; y = groundY - (J.h * ppm) * 4 * u * (1 - u) * 1.0; pose = 'jump'; }
         else { x = landX; pose = J.cleared ? 'cheer' : 'land'; }
       } else if (J.phase === 'shown') { x = landX; pose = J.cleared ? 'cheer' : 'land'; }
       else if (J.phase === 'charge') pose = 'land';
@@ -551,4 +675,35 @@ function traceAt(trace, t, L) {
   const i = t / 0.2, a = Math.floor(i);
   if (a >= trace.length - 1) return Math.min(L, trace[trace.length - 1] / 10);
   return (trace[a] + (trace[a + 1] - trace[a]) * (i - a)) / 10;
+}
+
+// 跑酷賽道：照 map.seed 排，每個人跑到的都一樣（成績公平、能上排行榜）
+// 物件 {k, x 公尺, lane -1/0/1}：h 欄架（跳）、a 彩旗拱門（蹲）、c 木箱（換道）、p 水窪（會變慢）、k 胡蘿蔔、g 金胡蘿蔔、b 加速板
+function buildCourse(map) {
+  let s = map.seed >>> 0;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const out = [], L = map.len;
+  const all = (k, x) => [-1, 0, 1].forEach((lane) => out.push({ k, x, lane }));
+  const carrots = (lane, x0, n) => { for (let i = 0; i < n; i++) out.push({ k: i === n - 1 && r() < 0.25 ? 'g' : 'k', x: x0 + i * 2.2, lane }); };
+  // 前三排是教學：欄架（跳）→ 木箱（換道）→ 拱門（蹲）
+  all('h', 24); carrots(0, 28, 3);
+  out.push({ k: 'c', x: 40, lane: 0 }, { k: 'c', x: 40, lane: 1 }); carrots(-1, 43, 3);
+  all('a', 56); carrots(0, 60, 3);
+  let x = 72;
+  while (x < L - 18) {
+    const free = pick([-1, 0, 1]), others = [-1, 0, 1].filter((l) => l !== free);
+    const t = r();
+    if (t < 0.18) all('h', x);
+    else if (t < 0.32) all('a', x);
+    else if (t < 0.52) others.forEach((lane) => out.push({ k: 'c', x, lane }));
+    else if (t < 0.66) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'h', x, lane: others[1] }); out.push({ k: r() < 0.5 ? 'h' : 'a', x, lane: free }); }
+    else if (t < 0.8) { out.push({ k: 'a', x, lane: others[0] }); out.push({ k: 'c', x, lane: others[1] }); }
+    else others.forEach((lane) => out.push({ k: r() < map.puddles * 1.6 ? 'p' : 'h', x, lane }));
+    if (r() < map.puddles) out.push({ k: 'p', x: x + 5, lane: pick([-1, 0, 1]) });
+    if (r() < 0.7) carrots(free, x + 3.5, 2 + Math.floor(r() * 3));
+    else if (r() < 0.5) out.push({ k: 'b', x: x + 5, lane: free });
+    x += 11 + r() * 4 - (x / L) * 2;            // 越後面越密
+  }
+  return out.sort((a, b) => a.x - b.x);
 }
