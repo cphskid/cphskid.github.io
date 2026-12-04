@@ -34,10 +34,10 @@ const starHtml = (n) => `<span class="sp-stars" aria-label="${n} 顆星">${'★'
 // 盃與地圖（id 要和 park_sports.sql 的 park_sports_map_ok 一致）
 export const CUPS = {
   meadow: { name: '草原盃', maps: [
-    { id: 'meadow-run', ev: 'dash', name: '草原跑道', len: 260, seed: 11, bg: 'bg-meadow', hz: 0.36, puddles: 0.08,
+    { id: 'meadow-run', ev: 'dash', name: '草原跑道', len: 460, seed: 11, bg: 'bg-meadow', hz: 0.36, puddles: 0.08,
       goal: '左右滑換跑道，往上滑跳、往下滑蹲', tip: '吃胡蘿蔔會加速，漂亮閃過有「完美」，連續閃過跑更快' },
     { id: 'garden-jump', ev: 'jump', name: '花園跳台', goal: '按住蓄力，指針到綠色時放開', tip: '跳過橫桿就破紀錄，橫桿會越來越高' },
-    { id: 'brook-run', ev: 'dash', name: '小溪邊', len: 280, seed: 23, bg: 'bg-brook', hz: 0.55, puddles: 0.45,
+    { id: 'brook-run', ev: 'dash', name: '小溪邊', len: 500, seed: 23, bg: 'bg-brook', hz: 0.55, puddles: 0.45,
       goal: '水窪會變慢！跳過去或換跑道', tip: '障礙越後面越密，看準了再滑' },
     { id: 'windmill-jump', ev: 'jump', name: '風車山丘', wind: true, goal: '有風！綠區會上下晃，看準了再放開', tip: '看右上角的風向袋，風小的時候比較好抓' },
   ] },
@@ -485,11 +485,13 @@ function play(map, players, onEnd) {
         if (it.ghost) { const r = it.ghost, im = Math.floor(it.rx / 0.9) % 2 ? r.art.back2 : r.art.back1; if (im) { const h = petH * 0.92 * s, w = h * im.width / im.height; ctx.globalAlpha = it.d < 1.5 ? 0.3 : 0.42; ctx.drawImage(im, X(r.lane, it.d) - w / 2, y - h, w, h); ctx.globalAlpha = 1; } continue; }
         const o = it.o, x = X(o.lane, it.d);
         if (o.k === 'b') { drawPad(o.lane, it.d, S, X, Y, LW); continue; }
-        const def = { h: ['hurdle', 0.95, 0], a: ['arch', 1.05, 0], c: ['crates', 0.9, 0], p: ['puddle', 0.95, 0], k: ['carrot', 0.36, 0.55], g: ['gold-carrot', 0.42, 0.55] }[o.k];
+        const def = { h: ['hurdle', 0.82, 0], a: ['arch', 1.2, 0], c: ['crates', 0.9, 0], p: ['puddle', 0.95, 0], k: ['carrot', 0.36, 0.55], g: ['gold-carrot', 0.42, 0.55] }[o.k];
         const im = PR[def[0]]; if (!im) continue;
         const w = LW * def[1] * s, h = w * im.height / im.width, bob = o.k === 'k' || o.k === 'g' ? Math.sin(P.t * 6 + o.x) * 4 * s : 0;
         if (o.k === 'h' && o.done && o.x < P.x + 0.7 && it.d < 0) { /* 過了就不再畫翻倒 */ }
         ctx.drawImage(im, x - w / 2, y - h - def[2] * LW * s + bob, w, h);
+        // 頭上的小牌子：橘色⬆＝跳、藍色⬇＝蹲、紅色✕＝換道，一眼就知道要做什麼
+        if ('hac'.includes(o.k) && !o.done && it.d < 30 && it.d > 0.5) signAt(o.k, x, y - h - 6 * s, Math.max(11, 26 * s), Math.min(1, (30 - it.d) / 8));
       }
       // 速度線
       if (P.boost > 0 || slow > 0) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * rnd(0.42, 0.6); ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 50), H * 0.55 + Math.sin(a) * (r0 + 50)); ctx.stroke(); } }
@@ -541,6 +543,16 @@ function play(map, players, onEnd) {
       ctx.fillStyle = 'rgba(255,190,40,.9)'; ctx.beginPath(); [a(-0.38, d - 0.8), a(0.38, d - 0.8), a(0.38, d + 0.8), a(-0.38, d + 0.8)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill();
       ctx.fillStyle = '#fff6c2';
       for (let j = 0; j < 3; j++) { const d0 = d - 0.55 + j * 0.45 + ((P.t * 2) % 0.45); ctx.beginPath(); [a(-0.28, d0), a(0, d0 + 0.3), a(0.28, d0), a(0.28, d0 + 0.14), a(0, d0 + 0.44), a(-0.28, d0 + 0.14)].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill(); }
+    }
+    function signAt(k, x, y, r, a) {
+      ctx.globalAlpha = a;
+      ctx.fillStyle = { h: '#ff9a1f', a: '#3b8fe8', c: '#e8574a' }[k]; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, r * 0.16);
+      ctx.beginPath(); ctx.arc(x, y - r, r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(x, y - r); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+      if (k === 'c') { ctx.lineWidth = r * 0.28; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.4); ctx.lineTo(r * 0.4, r * 0.4); ctx.moveTo(r * 0.4, -r * 0.4); ctx.lineTo(-r * 0.4, r * 0.4); ctx.stroke(); }
+      else { if (k === 'a') ctx.rotate(Math.PI); ctx.beginPath(); ctx.moveTo(0, -r * 0.62); ctx.lineTo(r * 0.55, 0); ctx.lineTo(r * 0.2, 0); ctx.lineTo(r * 0.2, r * 0.58); ctx.lineTo(-r * 0.2, r * 0.58); ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.55, 0); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      ctx.globalAlpha = 1;
     }
     function star(x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
     function arrowHint(k, x, y, t) {
@@ -687,23 +699,24 @@ function buildCourse(map) {
   const all = (k, x) => [-1, 0, 1].forEach((lane) => out.push({ k, x, lane }));
   const carrots = (lane, x0, n) => { for (let i = 0; i < n; i++) out.push({ k: i === n - 1 && r() < 0.25 ? 'g' : 'k', x: x0 + i * 2.2, lane }); };
   // 前三排是教學：欄架（跳）→ 木箱（換道）→ 拱門（蹲）
-  all('h', 24); carrots(0, 28, 3);
-  out.push({ k: 'c', x: 40, lane: 0 }, { k: 'c', x: 40, lane: 1 }); carrots(-1, 43, 3);
-  all('a', 56); carrots(0, 60, 3);
-  let x = 72;
+  all('h', 32); carrots(0, 40, 3);
+  out.push({ k: 'c', x: 58, lane: 0 }, { k: 'c', x: 58, lane: 1 }); carrots(-1, 64, 3);
+  all('a', 84); carrots(0, 92, 3);
+  let x = 112;
   while (x < L - 18) {
     const free = pick([-1, 0, 1]), others = [-1, 0, 1].filter((l) => l !== free);
     const t = r();
-    if (t < 0.18) all('h', x);
-    else if (t < 0.32) all('a', x);
-    else if (t < 0.52) others.forEach((lane) => out.push({ k: 'c', x, lane }));
-    else if (t < 0.66) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'h', x, lane: others[1] }); out.push({ k: r() < 0.5 ? 'h' : 'a', x, lane: free }); }
-    else if (t < 0.8) { out.push({ k: 'a', x, lane: others[0] }); out.push({ k: 'c', x, lane: others[1] }); }
-    else others.forEach((lane) => out.push({ k: r() < map.puddles * 1.6 ? 'p' : 'h', x, lane }));
-    if (r() < map.puddles) out.push({ k: 'p', x: x + 5, lane: pick([-1, 0, 1]) });
-    if (r() < 0.7) carrots(free, x + 3.5, 2 + Math.floor(r() * 3));
-    else if (r() < 0.5) out.push({ k: 'b', x: x + 5, lane: free });
-    x += 11 + r() * 4 - (x / L) * 2;            // 越後面越密
+    // 同一排不會同時有「跳」的欄架和「蹲」的拱門，免得看不出要做什麼
+    if (t < 0.2) all('h', x);
+    else if (t < 0.38) all('a', x);
+    else if (t < 0.6) others.forEach((lane) => out.push({ k: 'c', x, lane }));
+    else if (t < 0.74) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'h', x, lane: others[1] }); out.push({ k: 'h', x, lane: free }); }
+    else if (t < 0.86) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'a', x, lane: others[1] }); out.push({ k: 'a', x, lane: free }); }
+    else others.forEach((lane) => out.push({ k: r() < map.puddles * 1.6 ? 'p' : 'c', x, lane }));
+    if (r() < map.puddles) out.push({ k: 'p', x: x + 10, lane: pick([-1, 0, 1]) });
+    if (r() < 0.7) carrots(free, x + 6, 2 + Math.floor(r() * 3));
+    else if (r() < 0.5) out.push({ k: 'b', x: x + 9, lane: free });
+    x += 21 + r() * 6 - (x / L) * 5;            // 兩排障礙相隔約 2 秒，越後面稍微密一點
   }
   return out.sort((a, b) => a.x - b.x);
 }
