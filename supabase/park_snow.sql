@@ -33,6 +33,8 @@ alter table public.park_snow_cfg add column if not exists fw_from date not null 
 alter table public.park_snow_cfg add column if not exists fw_to   date not null default '2027-01-06';
 alter table public.park_snow_cfg add column if not exists ny_from date not null default '2026-12-31';
 alter table public.park_snow_cfg add column if not exists ny_to   date not null default '2027-01-06';
+-- 第 4 層加碼的夥伴「發光星星頭飾」從這天起才能在寵物島戴（#117，2026-12-04 Chuck）。測試庫想先看：update park_snow_cfg set star_from = current_date
+alter table public.park_snow_cfg add column if not exists star_from date not null default '2026-12-24';
 alter table public.park_snow_cfg enable row level security;
 revoke all on public.park_snow_cfg from public, anon, authenticated;
 
@@ -200,7 +202,9 @@ returns int language sql stable security definer set search_path = public, pg_te
 $$;
 
 -- 每一層的獎勵（有參與＝活動期間賺過至少 1 片雪花的人都拿得到）：
---   1 雪花頭像框  2 寵物聖誕帽（夥伴在島上戴著）  3 聖誕樹傢俱  4 島名多一組聖誕字  5 點燈小幫手頭像框
+--   1 雪花頭像框  2 寵物聖誕帽（夥伴在島上戴著）  3 聖誕樹傢俱  5 點燈小幫手頭像框
+--   4 島名多一組聖誕字＋「聖誕樹守護者」限定勳章（護照「樂園活動」頁，活動結束後一直留著）＋夥伴發光星星頭飾（acc-star，cfg.star_from 起才能戴）
+--     （#117 孩子覺得只有聖誕字太無趣，2026-12-04 Chuck 同意加碼，聖誕字保留）
 create table if not exists public.park_snow_tree_got (
   student_id uuid not null references public.students(id) on delete cascade,
   tier       int  not null check (tier between 1 and 5),
@@ -213,6 +217,15 @@ insert into public.park_rewards (code, kind, name, need_stamps, need_page, sort,
   ('snowflake', 'frame', '雪花框',       0, null, 23, 'shop', 0, null),
   ('snowstar',  'frame', '點燈小幫手框', 0, null, 24, 'shop', 0, null)
 on conflict (code) do update set name = excluded.name, sort = excluded.sort, need_kind = excluded.need_kind;
+
+-- 聖誕樹守護者勳章：放在「樂園活動」設施（park_board.sql 也會建這個設施並掛 stamps_fn；這裡只補沒有的時候）
+insert into public.park_facilities (code, zone, name, status, description, sort)
+values ('events', 'village', '樂園活動', 'open', '雪橇峰、寵物運動會、大聖誕樹等活動的勳章（不是地圖上的遊戲，老師不用開放）。', 20)
+on conflict (code) do nothing;
+insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rarity) values
+  ('events', 'xtree26-keeper', '聖誕樹守護者', '2026 聖誕活動期間，大聖誕樹亮到第 4 層時，有一起點燈（賺過雪花）', 'img/stamp/event-xtree26-keeper.webp', 0, 'collect', 'gold')
+on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
+  sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 
 create or replace function public.park_snow_tree_grant(p_student uuid)
 returns int[] language plpgsql security definer set search_path = public, pg_temp as $$
@@ -228,7 +241,9 @@ begin
     if k = 1 then insert into public.park_student_rewards (student_id, reward) values (p_student, 'snowflake') on conflict do nothing;
     elsif k = 2 then insert into public.park_student_furniture (student_id, item) values (p_student, 'acc-santa') on conflict do nothing;
     elsif k = 3 then insert into public.park_student_furniture (student_id, item) values (p_student, 'xm-tree') on conflict do nothing;
-    elsif k = 4 then insert into public.park_student_furniture (student_id, item) values (p_student, 'words-xmas') on conflict do nothing;
+    elsif k = 4 then
+      insert into public.park_student_furniture (student_id, item) values (p_student, 'words-xmas'), (p_student, 'acc-star') on conflict do nothing;
+      insert into public.park_student_stamps (student_id, facility, stamp) values (p_student, 'events', 'xtree26-keeper') on conflict do nothing;
     else insert into public.park_student_rewards (student_id, reward) values (p_student, 'snowstar') on conflict do nothing;
     end if;
     v_new := v_new || k;
@@ -236,6 +251,10 @@ begin
   return v_new;
 end;
 $$;
+
+-- 已經拿到第 4 層的人補發勳章和星星頭飾（重跑不會重複）
+insert into public.park_student_furniture (student_id, item) select student_id, 'acc-star' from public.park_snow_tree_got where tier = 4 on conflict do nothing;
+insert into public.park_student_stamps (student_id, facility, stamp) select student_id, 'events', 'xtree26-keeper' from public.park_snow_tree_got where tier = 4 on conflict do nothing;
 
 -- 活動結束：剩下的雪花 10 片換 50 時光幣（一個人一次）
 create or replace function public.park_snow_convert(p_student uuid)
@@ -280,6 +299,7 @@ begin
       'makeups', case when v_me is null then 0 else public.park_snow_makeups(v_me) end),
     'tree', jsonb_build_object('total', public.park_snow_tree_total(), 'tiers', to_jsonb(c.tree_tiers), 'fresh', to_jsonb(v_new),
       'full', v_today >= c.tree_full_from, 'full_from', c.tree_full_from,
+      'star', jsonb_build_object('from', c.star_from, 'on', v_today >= c.star_from),
       'fw', jsonb_build_object('from', c.fw_from, 'to', c.fw_to, 'ny_from', c.ny_from, 'ny_to', c.ny_to,
                                'special', public.park_snow_tree_total() >= c.tree_tiers[5]),
       'got', coalesce((select jsonb_agg(tier order by tier) from public.park_snow_tree_got where student_id = v_me), '[]'),

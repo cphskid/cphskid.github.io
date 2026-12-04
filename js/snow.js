@@ -122,7 +122,7 @@ export const TIERS = [
   ['雪花頭像框', 'img/xmas/snow.webp'],
   ['寵物聖誕帽', 'img/xmas/hat.webp'],
   ['聖誕樹傢俱', 'img/pet/furniture/xm-tree.webp'],
-  ['島名聖誕字', 'img/xmas/advent.webp'],
+  ['島名聖誕字＋守護者勳章＋發光星星頭飾', 'img/stamp/event-xtree26-keeper.webp'],
   ['點燈小幫手框＋全站煙火', 'img/xmas/tree.webp'],
 ];
 const tree = () => st?.tree ?? null;
@@ -139,9 +139,31 @@ export function treeLevel(real = false) {
   const part = hi ? (t.total - lo) / (hi - lo) : 0;
   return { lv, pct: Math.min(1, (lv + part) / t.tiers.length) };
 }
-export const hasHat = () => !!tree()?.got?.includes(2) && hatOn();
-function hatOn() { try { return localStorage.getItem('park:snow-hat') !== '0'; } catch { return true; } }
-function setHat(v) { try { localStorage.setItem('park:snow-hat', v ? '1' : '0'); } catch { /* 存不到就算了 */ } }
+// 夥伴頭上戴什麼：第 2 層聖誕帽、第 4 層發光星星頭飾（#117 加碼，cfg.star_from 12/24 起才能戴）。孩子在大樹說明裡選，記在這台裝置上。
+// 回傳 'hat'、'star' 或 null（不戴）。還沒選過：有星星就戴星星，不然戴帽子（舊的 park:snow-hat = '0' 代表關掉）。
+const canStar = () => !!(tree()?.got?.includes(4) && tree()?.star?.on);
+export function headGear() {
+  const got = tree()?.got ?? [];
+  if (!got.includes(2)) return null;
+  let v = null;
+  try { v = localStorage.getItem('park:snow-head'); if (!v && localStorage.getItem('park:snow-hat') === '0') v = 'none'; } catch { /* 讀不到就用預設 */ }
+  if (v === 'none') return null;
+  if (v === 'star' || (!v && canStar())) return canStar() ? 'star' : 'hat';
+  return 'hat';
+}
+export const hasHat = () => !!headGear();
+function setHead(v) { try { localStorage.setItem('park:snow-head', v); } catch { /* 存不到就算了 */ } }
+// 大樹說明、村莊大樹卡裡的「夥伴頭上戴」選項
+function gearHtml(got) {
+  if (!got.has(2)) return '';
+  const g = headGear() ?? 'none';
+  const star = got.has(4) ? (canStar() ? '' : ' disabled') : null;
+  const from = tree()?.star?.from;
+  const md = from ? `${Number(String(from).slice(5, 7))}/${Number(String(from).slice(8, 10))}` : '12/24';
+  const opt = (v, label, extra = '') => `<label><input type="radio" name="snow-head" value="${v}" data-snow-head${g === v ? ' checked' : ''}${extra}> ${label}</label>`;
+  return `<div class="xhat"><span>寵物島的夥伴頭上戴：</span>${opt('hat', '聖誕帽')}${star !== null ? opt('star', '發光星星', star) : ''}${opt('none', '不戴')}
+    ${star ? `<small>發光星星頭飾 ${md} 起可以戴</small>` : ''}</div>`;
+}
 
 // 地圖上村莊島的那棵樹（亮的部分從下往上長）
 function treeArt(cls = '') {
@@ -169,7 +191,7 @@ export function paintMapTree(lift, hasIsle = false) {
 // [y, 左 x, 右 x, 顆數]（圖上的像素，第 1 層在最下面）
 const GARLAND = [[440, 185, 430, 9], [368, 192, 415, 8], [305, 205, 400, 7], [242, 222, 380, 6], [180, 240, 355, 5]];
 const BULB_C = ['#ffd84a', '#ff6b6b', '#6be4ff', '#9dff6b', '#ff9ef5'];
-const TIER_SHORT = ['雪花頭像框', '寵物聖誕帽', '聖誕樹傢俱', '島名聖誕字', '全站煙火'];
+const TIER_SHORT = ['雪花頭像框', '寵物聖誕帽', '聖誕樹傢俱', '守護者勳章＋發光星星', '全站煙火'];
 // 每一層亮了幾顆（這一層至少亮 1 顆才看得出「正在點」）
 function bulbState(real = false) {
   const t = tree();
@@ -274,7 +296,7 @@ export function openTree({ onLook } = {}) {
     <p class="lab">每亮滿一層，賺過 1 片雪花的人都拿到那層的禮物</p>
     <ol class="xlv">${TIERS.map(([n, img], i) => `<li class="${i < lv ? 'done' : i === lv ? 'now' : ''}"><img src="${img}" alt=""><b>第 ${i + 1} 層</b><span>${n}</span><em>${got.has(i + 1) ? '✓ 已拿到' : i < lv ? '✓ 已亮' : i === lv ? `${fmt(t.total)} / ${fmt(t.tiers[i])}` : `${fmt(t.tiers[i])} 盞`}</em></li>`).join('')}</ol>
     ${fullNote}<p class="mine">你一共點了 <b>${fmt(t.mine)}</b> 盞，今天 <b>${fmt(t.mine_today)}</b> 盞。${t.mine > 0 ? '' : '賺到 1 片雪花就算參加！'}</p>
-    ${got.has(2) ? `<label class="xhat"><input type="checkbox" data-snow-hat${hatOn() ? ' checked' : ''}> 寵物島的夥伴戴聖誕帽</label>` : ''}
+    ${gearHtml(got)}
     <div class="row end">${canCard() ? '<button type="button" class="ghost" data-card>寄聖誕卡給朋友</button>' : ''}${look ? '<button type="button" class="btn go" data-look>去看大樹</button>' : '<button type="button" class="btn go" data-close>知道了</button>'}</div>
   </div>`;
   document.body.appendChild(tveil);
@@ -297,11 +319,11 @@ export function treeHtml() {
       <div><p>大家賺到的每一片雪花都會點亮這棵樹（拿去換東西也不會扣）。已經點亮 <b>${fmt(t.total)}</b> 盞燈${next ? `，再 <b>${fmt(next - t.total)}</b> 盞亮到第 ${lv + 1} 層` : '，整棵樹都亮了！'}。</p>
       <p>你一共點了 <b>${fmt(t.mine)}</b> 盞，今天 <b>${fmt(t.mine_today)}</b> 盞。${t.mine > 0 ? '' : '賺到 1 片雪花就算參加，亮到的每一層禮物都有你一份！'}</p></div></div>
     <ol class="xtiers">${TIERS.map(([n, img], i) => `<li class="${lv > i ? 'on' : ''}${got.has(i + 1) ? ' got' : ''}"><img src="${img}" alt=""><b>第 ${i + 1} 層</b><small>${n}</small><em>${got.has(i + 1) ? '已拿到' : lv > i ? '賺 1 片雪花就拿到' : fmt(t.tiers[i]) + ' 盞'}</em></li>`).join('')}</ol>
-    ${got.has(2) ? `<label class="xhat"><input type="checkbox" data-snow-hat${hatOn() ? ' checked' : ''}> 寵物島的夥伴戴聖誕帽</label>` : ''}
+    ${gearHtml(got)}
   </div>`;
 }
 export function bindTree(root) {
-  root.querySelector('[data-snow-hat]')?.addEventListener('change', (e) => { setHat(e.target.checked); set(); });
+  root.querySelectorAll('[data-snow-head]').forEach((el) => el.addEventListener('change', (e) => { if (e.target.checked) { setHead(e.target.value); set(); } }));
 }
 // 剛亮到新的一層：告訴孩子拿到什麼
 export function freshText() {
