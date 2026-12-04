@@ -1336,6 +1336,26 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
 .shop .sitem.own .art{opacity:.8}
 .shop .sitem.refund.cant .have{color:#8a5a12;background:#fff3d6;line-height:1.35;white-space:normal}
 .shop .sitem.refund.cant .art{opacity:.6}
+/* 主角小分類（2026-12-04）：一排分類鈕＋「只看還沒有的」，往下滑時黏在上面；全部/套裝分段標題 */
+.shop .body.with-doll>.try{grid-row:1 / span 2}
+.shop .body.with-doll>.wfilter,.shop .body.with-doll>.wfilter~.grid{grid-column:2}
+.shop .wfilter{position:sticky;top:-4px;z-index:4;display:flex;align-items:center;gap:8px;margin:-4px -4px 10px;padding:6px 4px 8px;background:#fffaf0;border-bottom:2px dashed var(--cream-2)}
+.shop .wkinds{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.shop .wkind{flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:4px 12px 4px 8px;border-radius:999px;border:3px solid var(--cream-2);background:#fff;color:var(--wood);font:900 16px/1 var(--f-body);white-space:nowrap;cursor:pointer}
+.shop .wkind img{width:30px;height:30px;object-fit:contain;margin:-2px 0}
+.shop .wkind em{font:800 13px/1 var(--f-body);font-style:normal;color:#9a7650;background:var(--cream-2);border-radius:99px;padding:3px 7px;margin-left:2px}
+.shop .wkind.on{background:var(--gold);border-color:#e0a21f;color:#5a3500}
+.shop .wkind.on em{background:#fff;color:#7a4d00}
+.shop .wkind:focus-visible,.shop .wown:focus-visible{outline:3px solid var(--wood-2);outline-offset:2px}
+.shop .wown{flex:none;margin-left:auto;display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px;border-radius:14px;border:2px solid var(--cream-2);background:#fff;color:#7a5a3a;font:800 14px/1.2 var(--f-body);cursor:pointer}
+.shop .wown i{width:20px;height:20px;border-radius:6px;border:3px solid var(--cream-2);background:#fff;flex:none}
+.shop .wown.on{border-color:#7cbf5a;color:#2f6a1c;background:#eef9e8}
+.shop .wown.on i{border-color:#5aa63a;background:#5aa63a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.shop .ghead{grid-column:1 / -1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:10px 2px 0;font:900 19px/1.2 var(--f-body);color:var(--wood)}
+.shop .ghead:first-child{margin-top:0}
+.shop .ghead small{font:700 13px/1.3 var(--f-body);color:#9a7650}
+.shop .ghead .chipbtn{margin-left:auto;font:800 14px/1 var(--f-body);min-height:36px;padding:7px 14px;border-radius:999px;border:2px solid var(--gold);background:#fff;color:#7a4d00;cursor:pointer}
+.shop .ghead .chipbtn.ghosty{border-color:var(--cream-2);color:#7a5a3a}
 @media (max-width:760px),(max-height:560px){
   #coin-chip{right:10px;top:62px;font-size:18px;padding:3px 12px 3px 4px;border-width:2px}
   #coin-chip .c{width:28px;height:28px}
@@ -1354,6 +1374,17 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
   .shop .head .bal{font-size:20px}
   .shop .tab{font-size:16px;padding:9px 12px}
   .shop .body.with-doll{grid-template-columns:minmax(0,1fr)}
+  .shop .body.with-doll>.try{grid-row:auto}
+  .shop .body.with-doll>.wfilter,.shop .body.with-doll>.wfilter~.grid{grid-column:auto}
+  /* 分類列黏在試穿旅人下面（--tryh 由 shop.js 量） */
+  .shop .wfilter{top:calc(var(--tryh, 0px) - 16px);margin:0 -4px 8px;padding:6px 4px}
+  .shop .wkinds{gap:5px}
+  .shop .wkind{font-size:14px;min-height:40px;padding:2px 9px 2px 5px;border-width:2px;gap:3px}
+  .shop .wkind img{width:24px;height:24px}
+  .shop .wkind em{font-size:12px;padding:2px 5px}
+  .shop .wown{min-height:40px;padding:2px 9px;font-size:13px;margin-left:0}
+  .shop .wown i{width:18px;height:18px}
+  .shop .ghead{font-size:17px}
   /* 手機：整個 .shop 在捲，試穿的旅人黏在上面，往下滑看衣服時一直看得到（Chuck 2026-11-28） */
   .shop .try{position:sticky;top:-16px;z-index:5;grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start;margin:0 -4px;box-shadow:0 6px 12px -8px rgba(90,60,20,.35)}
   .shop .tryinfo{justify-items:start}
@@ -1376,6 +1407,8 @@ button.stamp:hover,button.stamp:focus-visible{transform:translateY(-3px);outline
   .shop .tryinfo{justify-items:center}
   .shop .try small{text-align:center}
   .shop .try .doll.big{--dw:120px}
+  .shop .body.with-doll>.try{grid-row:1 / span 2}
+  .shop .body.with-doll>.wfilter,.shop .body.with-doll>.wfilter~.grid{grid-column:2}
 }
 /* 電腦視窗矮、橫拿手機：小對話框（排行、時光幣、爸媽任務…）在畫面中間，叉叉跟著框走，
    不要飛到畫面右上角蓋住名字和時光幣（2026-10-31 回報 #46） */
