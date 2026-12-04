@@ -28,6 +28,24 @@ const BUFF_TIP = { run: '開跑先衝刺 3 秒，胡蘿蔔加速更久', jump: '
 const buffOf = (p) => (p?.buff && (!p.buff_until || Date.parse(p.buff_until) > Date.now()) ? p.buff : null);
 // 能力 0.55～0.95：擅長 +0.2、每長大一階 +0.1
 export const ability = (species, stage, ev) => Math.min(0.95, (GOOD[ev]?.includes(species) ? 0.75 : 0.55) + 0.1 * ((stage || 1) - 1));
+// 招牌技能（2026-12-04 Chuck 選「每種夥伴一個招牌技能＋長大更強」）：照 GOOD 分四型，跑酷時發動、跳字，選夥伴時寫清楚
+// lv＝成長階段 1～3。數值都在 skillOf 裡，跑酷 dashRace 讀 sk.*
+const SKILL = {
+  run: { icon: '💨', name: '衝刺', type: '跑步型', tips: ['連續閃過 3 個就衝刺 1.5 秒', '衝刺變 2 秒', '連續閃過 2 個就衝刺，2.5 秒'] },
+  jump: { icon: '🪽', name: '高高跳', type: '跳躍型', tips: ['木箱也能直接跳過去', '跳得更久', '完美跳躍後加速更久'] },
+  swim: { icon: '💪', name: '大力撞', type: '力氣型', tips: ['撞到障礙不會跌倒，直接撞飛（每 12 秒一次），水窪也不會變慢', '變成每 8 秒就能撞一次', '變成每 5 秒就能撞一次'] },
+  sniff: { icon: '🧲', name: '聞聞吸', type: '嗅覺型', tips: ['旁邊跑道的胡蘿蔔會飛過來', '吸得更遠', '三條跑道的胡蘿蔔都吸得到'] },
+};
+const groupOf = (species) => Object.keys(GOOD).find((g) => GOOD[g].includes(species)) ?? 'run';
+export function skillOf(species, stage) {
+  const g = groupOf(species), lv = Math.max(1, Math.min(3, stage || 1));
+  return { g, lv, ...SKILL[g],
+    dashN: lv >= 3 ? 2 : 3, dashT: [1.5, 2, 2.5][lv - 1],         // 跑步型
+    crate: true, jumpX: lv >= 2 ? 1.15 : 1, perfBoost: lv >= 3 ? 1.3 : 0.5,   // 跳躍型
+    smashCd: [12, 8, 5][lv - 1],                                   // 力氣型
+    magR: [7, 11, 15][lv - 1], magLanes: lv >= 3 ? 2 : 1 };        // 嗅覺型
+}
+const skillChip = (p) => { const k = skillOf(p.species, p.stage); return `<small class="sp-skill">${k.icon} ${k.name} Lv${k.lv}</small>`; };
 const stars = (ab) => Math.max(1, Math.min(5, Math.round(ab * 5)));
 const starHtml = (n) => `<span class="sp-stars" aria-label="${n} 顆星">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 
@@ -123,8 +141,8 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       <h3>誰要上場？</h3>
       <div class="sp-pets">${pets.map((p) => `<button type="button" class="sp-pet${p.id === pick?.id ? ' on' : ''}" data-pet="${p.id}">
           <img src="img/pet/${esc(p.species)}/${p.stage || 1}-idle.webp" alt=""><b>${esc(p.name || SPECIES[p.species] || '夥伴')}</b>
-          <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small><small>跳 ${starHtml(stars(ability(p.species, p.stage, 'jump')))}</small>${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心・${Math.max(1, Math.round((Date.parse(p.buff_until) - Date.now()) / 60000))} 分</small>` : ''}</button>`).join('')}</div>
-      <p class="sp-note sp-buffnote"></p>
+          <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small><small>跳 ${starHtml(stars(ability(p.species, p.stage, 'jump')))}</small>${skillChip(p)}${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心・${Math.max(1, Math.round((Date.parse(p.buff_until) - Date.now()) / 60000))} 分</small>` : ''}</button>`).join('')}</div>
+      <p class="sp-note sp-skillnote"></p><p class="sp-note sp-buffnote"></p>
       <p class="sp-note">星星越多越擅長；夥伴長越大越厲害。對手是同學們最好那一次的影子紀錄。</p>
       <div class="row end"><button type="button" class="btn" data-go>出發比賽！</button></div>
     </div>`;
@@ -139,6 +157,11 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
   }
   // 選到的夥伴吃了點心：說加成是什麼；沒吃：提醒去烤爐做點心
   function paintBuff() {
+    const sn = $('.sp-skillnote', veil);
+    if (sn && pick) {
+      const k = skillOf(pick.species, pick.stage);
+      sn.innerHTML = `${k.icon} <b>${esc(SPECIES[pick.species] || '夥伴')}是${k.type}・招牌技能「${k.name}」Lv${k.lv}</b>：${k.tips.slice(0, k.lv).join('；')}${k.lv < 3 ? `<br><span>長大到第 ${k.lv + 1} 階段：${k.tips[k.lv]}</span>` : '<br><span>技能全開！</span>'}`;
+    }
     const el = $('.sp-buffnote', veil); if (!el) return;
     const b = buffOf(pick);
     el.textContent = b ? `${pick.name || SPECIES[pick.species]}吃了${BUFF_FOOD[b]}：${BUFF_TIP[b]}` : '去寵物島的烤爐做點心給夥伴吃，比賽會更厲害喔！';
@@ -286,8 +309,8 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
   // 夥伴選擇列（關卡地圖、跳高練習共用）
   const petRow = () => `<div class="sp-pets sp-pets-row">${pets.map((p) => `<button type="button" class="sp-pet${p.id === pick?.id ? ' on' : ''}" data-pet="${p.id}">
       <img src="img/pet/${esc(p.species)}/${p.stage || 1}-idle.webp" alt=""><b>${esc(p.name || SPECIES[p.species] || '夥伴')}</b>
-      <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small>${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心</small>` : ''}</button>`).join('')}</div>
-    <p class="sp-note sp-buffnote"></p>`;
+      <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small>${skillChip(p)}${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心</small>` : ''}</button>`).join('')}</div>
+    <p class="sp-note sp-skillnote"></p><p class="sp-note sp-buffnote"></p>`;
   const wirePets = () => {
     veil.querySelectorAll('[data-pet]').forEach((b) => { b.onclick = () => {
       pick = pets.find((p) => String(p.id) === b.dataset.pet); sfx('SE-01');
@@ -467,12 +490,13 @@ function play(map, players, onEnd, onQuit = null) {
     const me = players[0], L = map.len;
     const ab = ability(me.species, me.stage, 'run'), buff = me.buff;
     const vmax = 9 + 2.5 * ab;                                   // 公尺/秒
-    const JD = buff === 'jump' ? 0.78 : 0.62, DD = 0.55;           // 跳、蹲多久
+    const sk = skillOf(me.species, me.stage), spName = SPECIES[me.species] || '夥伴';
+    const JD = (buff === 'jump' ? 0.78 : 0.62) * (sk.g === 'jump' ? sk.jumpX : 1), DD = 0.55;           // 跳、蹲多久
     const course = buildCourse(map);
     ['SE-209', 'SE-210', 'SE-211', 'SE-212', 'SE-213', 'SE-214', 'SE-215', 'SE-216', 'SE-217', 'SE-218'].forEach((c) => sfx(c, 0));   // 先載好，第一下才不會慢半拍
     const art = { ...me.art };
     const P = { x: 0, v: 0, lane: 0, lf: 0, jt: -1, dt: -1, stun: 0, inv: 0, boost: buff === 'run' ? 3 : 0, splash: 0,
-      shield: buff === 'happy', t: 0, done: null, trace: [], tr: 0, combo: 0, best: 0, laneAt: -9, sq: 0, hits: 0 };
+      shield: buff === 'happy', dash: 0, smash: 0, skFlash: 0, t: 0, done: null, trace: [], tr: 0, combo: 0, best: 0, laneAt: -9, sq: 0, hits: 0 };
     const teach = map.teach ?? '';   // 這關要教的障礙：只有這些有牌子、大箭頭、左下說明
     // 對手：同學有「這種新跑道」的影子就重播，舊的側面跑法紀錄（長度不同）不用，改照他夥伴的能力模擬
     const rivals = players.slice(1).map((p, k) => {
@@ -534,11 +558,19 @@ function play(map, players, onEnd, onQuit = null) {
     const burst = (x, y, n, color, spd = 160, kind = 'dot') => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = spd * rnd(0.4, 1); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.4, life: rnd(0.4, 0.8), c: color, r: rnd(3, 7), kind }); } };
     const goodMove = (perfect, label) => {
       P.combo++; P.best = Math.max(P.best, P.combo);
-      if (perfect) { stop = 0.06; P.boost = Math.max(P.boost, 0.5); sfx('SE-209'); buzz(15); pop(label || '完美！', '#ffe066', 1.1); flash = 0.12; burst(view.cx, view.py - view.petH * 0.6, 14, '#ffd23f', 220, 'star'); }
+      if (perfect) { stop = 0.06; P.boost = Math.max(P.boost, sk.g === 'jump' && label === '完美跳躍！' ? sk.perfBoost : 0.5); sfx('SE-209'); buzz(15); pop(label || '完美！', '#ffe066', 1.1); flash = 0.12; burst(view.cx, view.py - view.petH * 0.6, 14, '#ffd23f', 220, 'star'); }
+      if (sk.g === 'run' && P.combo % sk.dashN === 0) skillFx(`${spName}衝刺！`, () => { P.dash = sk.dashT; });
       if (P.combo > 0 && P.combo % 5 === 0) { pop(`連續 ${P.combo} 個！`, '#7be36a', 1.2); sfx('SE-214'); P.boost = Math.max(P.boost, 1.2); }
     };
-    const hit = (why) => {
+    // 招牌技能發動：大字＋光圈＋音效，孩子一眼看得出是夥伴的本事
+    const skillFx = (text, fn) => { fn?.(); P.skFlash = 0.6; sfx('SE-214'); buzz(25); pop(`${sk.icon} ${text}`, '#ff7ad9', 1.25); burst(view.cx, view.py - view.petH * 0.5, 18, '#ff9ae6', 230, 'star'); };
+    const hit = (why, o) => {
       if (P.inv > 0) return;
+      if (sk.g === 'swim' && P.smash <= 0) {   // 力氣型：撞飛障礙，不跌倒
+        P.smash = sk.smashCd; P.v *= 0.8; P.combo++; P.best = Math.max(P.best, P.combo); stop = 0.08; shake = 9;
+        if (o) { o.fly = 0.001; o.flyX = (Math.random() < 0.5 ? -1 : 1); }
+        skillFx(`${spName}大力撞！`); return;
+      }
       if (P.shield) { P.shield = false; P.inv = 0.8; pop('保護泡泡擋住了！', '#9fe0ff'); sfx('SE-215'); burst(view.cx, view.py - view.petH * 0.5, 16, '#bfeaff', 200); return; }
       P.hits++; P.stun = 0.7; P.inv = 1.2; P.v *= 0.3; P.boost = 0; P.combo = 0; P.jt = -1; P.dt = -1;
       stop = 0.09; shake = 12; sfx('SE-210'); buzz(70); pop(why, '#fff', 1); burst(view.cx, view.py - 10, 12, '#d9b38c', 180);
@@ -556,8 +588,9 @@ function play(map, players, onEnd, onQuit = null) {
       }
       if (P.done) return;
       P.t += dt;
+      P.dash = Math.max(0, P.dash - dt); P.smash = Math.max(0, P.smash - dt); P.skFlash = Math.max(0, P.skFlash - dt);
       P.stun = Math.max(0, P.stun - dt); P.inv = Math.max(0, P.inv - dt); P.boost = Math.max(0, P.boost - dt); P.splash = Math.max(0, P.splash - dt);
-      const target = vmax * (P.stun > 0 ? 0.3 : 1) * (P.boost > 0 ? 1.35 : 1) * (P.splash > 0 ? 0.6 : 1);
+      const target = vmax * (P.stun > 0 ? 0.3 : 1) * (P.boost > 0 ? 1.35 : 1) * (P.dash > 0 ? 1.45 : 1) * (P.splash > 0 ? 0.6 : 1);
       P.v += (target - P.v) * Math.min(1, dt * (target > P.v ? 2.6 : 6));
       P.x += P.v * dt;
       P.lf += Math.sign(P.lane - P.lf) * Math.min(Math.abs(P.lane - P.lf), dt * 9);
@@ -565,17 +598,23 @@ function play(map, players, onEnd, onQuit = null) {
       if (P.dt >= 0) { P.dt += dt; if (P.dt >= DD) P.dt = -1; }
       P.sq *= Math.pow(0.002, dt);
       const y = P.jt >= 0 ? Math.sin(Math.PI * P.jt / JD) : 0;
+      if (sk.g === 'sniff') for (const o of course) {   // 嗅覺型：旁邊跑道的胡蘿蔔飛過來
+        if ((o.k !== 'k' && o.k !== 'g') || o.done) continue;
+        const d = o.x - P.x;
+        if (!o.mag && d > 0 && d < sk.magR && Math.abs(o.lane - P.lane) >= 0.5 && Math.abs(o.lane - P.lane) <= sk.magLanes + 0.1) { o.mag = true; if (!P.sniffed) { P.sniffed = true; skillFx(`${spName}聞到了！`); } else burst(view.cx, view.py - view.petH * 0.5, 5, '#ff9ae6', 120, 'star'); }
+        if (o.mag) { const k = Math.min(1, dt * Math.max(5, 10 / Math.max(0.3, d))); o.lane += (P.lf - o.lane) * k; }
+      }
       for (const o of course) {
         if (o.done || o.x - P.x > 0.45) continue;
         if (P.x - o.x > 0.6) { o.done = true; continue; }
         if (Math.abs(o.lane - P.lf) > 0.55) continue;
         if (o.k === 'k' || o.k === 'g') { o.done = true; o.got = true; P.boost = Math.max(P.boost, (o.k === 'g' ? 1.6 : 0.7) * (buff === 'run' ? 1.5 : 1)); sfx('SE-213', 0.6); burst(view.cx, view.py - view.petH * 0.5, o.k === 'g' ? 14 : 6, o.k === 'g' ? '#ffd23f' : '#ff9a3c', 140); if (o.k === 'g') pop('金胡蘿蔔！', '#ffd23f'); continue; }
         if (o.k === 'b') { o.done = true; P.boost = Math.max(P.boost, 1.4 * (buff === 'run' ? 1.5 : 1)); sfx('SE-214'); pop('加速！', '#ffb21f'); continue; }
-        if (o.k === 'p') { o.done = true; if (y < 0.15 && buff !== 'swim') { P.splash = 0.7; sfx('SE-215'); burst(view.cx, view.py, 14, '#6cc3f0', 170); pop('噗通！', '#bfeaff', 0.9); } else if (buff === 'swim' && y < 0.15) { sfx('SE-215'); pop('游得快！水窪沒影響', '#bfeaff', 0.8); } continue; }
+        if (o.k === 'p') { o.done = true; if (y < 0.15 && buff !== 'swim' && sk.g !== 'swim') { P.splash = 0.7; sfx('SE-215'); burst(view.cx, view.py, 14, '#6cc3f0', 170); pop('噗通！', '#bfeaff', 0.9); } else if ((buff === 'swim' || sk.g === 'swim') && y < 0.15) { sfx('SE-215'); pop(buff === 'swim' ? '游得快！水窪沒影響' : `${spName}會游泳！`, '#bfeaff', 0.8); } continue; }
         o.done = true;
-        if (o.k === 'h') { if (y > 0.35) goodMove(y > 0.8, '完美跳躍！'); else hit('撞到欄架！'); }
-        else if (o.k === 'a') { if (P.dt >= 0) goodMove(P.dt < 0.4, '完美蹲過！'); else hit('撞到拱門！'); }
-        else if (o.k === 'c') hit('撞到木箱！');
+        if (o.k === 'h') { if (y > 0.35) goodMove(y > 0.8, '完美跳躍！'); else hit('撞到欄架！', o); }
+        else if (o.k === 'a') { if (P.dt >= 0) goodMove(P.dt < 0.4, '完美蹲過！'); else hit('撞到拱門！', o); }
+        else if (o.k === 'c') { if (sk.g === 'jump' && y > 0.35) { goodMove(false); skillFx(`${spName}高高跳！`); } else hit('撞到木箱！', o); }
       }
       // 換道閃過木箱：剛剛 0.35 秒內才換開，算「好險！」
       for (const o of course) if (o.k === 'c' && !o.near && !o.done && o.x - P.x < 0.3 && Math.abs(o.lane - P.lane) >= 1 && Math.abs(o.lane - P.lf) < 1.4 && P.t - P.laneAt < 0.35) { o.near = true; goodMove(true, '好險！'); }
@@ -586,6 +625,7 @@ function play(map, players, onEnd, onQuit = null) {
       if (P.stun <= 0) {
         const ah = course.find((o) => !o.done && o.x - P.x > 0 && o.x - P.x < 16 && Math.abs(o.lane - P.lane) < 0.5 && 'hacp'.includes(o.k) && teach.includes(o.k));
         if (ah) { setGoal({ h: '欄架！往上滑（或點一下）跳過去', a: '彩旗拱門！往下滑蹲過去', c: '木箱！往左或往右滑，換跑道', p: '水窪！跳過去或換跑道' }[ah.k]); if (!tutor[ah.k] && ah.x - P.x < 12) tutor[ah.k] = { t: 1.6, k: ah.k }; }
+        else if (P.dash > 0) setGoal(`${sk.icon} ${spName}衝刺中！`);
         else if (P.boost > 0) setGoal('加速中！'); else if (P.combo >= 2) setGoal(`連續閃過 ${P.combo} 個！`); else setGoal(map.goal || '吃胡蘿蔔會加速，漂亮閃過有「完美」');
       }
     }
@@ -616,7 +656,7 @@ function play(map, players, onEnd, onQuit = null) {
       const portrait = H > W;
       const hy = H * (portrait ? 0.36 : 0.3), py = portrait ? Math.min(H * 0.8, H - 120) : H * 0.86;
       const LW0 = portrait ? W * 0.33 : Math.min(W * 0.2, H * 0.42);
-      const LW = LW0 * (1 + 0.06 * Math.min(1, P.boost));          // 加速時畫面微微拉寬
+      const LW = LW0 * (1 + 0.06 * Math.min(1, P.boost + P.dash));          // 加速時畫面微微拉寬
       const cx = W / 2 - P.lf * LW * (portrait ? 0.62 : 0.4);                         // 換道時鏡頭跟一點
       const D0 = 4.5, S = (d) => D0 / (D0 + d), Y = (d) => hy + (py - hy) * S(d), X = (lane, d) => cx + lane * LW * S(d);
       const petH = LW * (portrait ? 1.1 : 0.9);
@@ -637,7 +677,7 @@ function play(map, players, onEnd, onQuit = null) {
       if (-P.x > dMin && -P.x < dMax) quad(-1.62, 1.62, -P.x - 0.25, -P.x + 0.25, '#fff');
       // 要畫的東西：遠的先畫
       const list = [];
-      for (const o of course) { const d = o.x - P.x; if (d > (o.k === 'p' || o.k === 'b' ? dMin : -0.35) && d < dMax && !o.got && !(o.k === 'b' && o.done)) list.push({ d, o }); }   // 跑過的障礙就不畫，免得擋住夥伴
+      for (const o of course) { const d = o.x - P.x; if (o.fly) { o.fly += real; if (o.fly < 0.7) list.push({ d: Math.max(0.2, d), o }); continue; } if (d > (o.k === 'p' || o.k === 'b' ? dMin : -0.35) && d < dMax && !o.got && !(o.k === 'b' && o.done)) list.push({ d, o }); }   // 跑過的障礙就不畫，免得擋住夥伴
       for (let m = Math.floor((P.x + dMin) / 7) * 7; m < P.x + dMax; m += 7) { list.push({ d: m - P.x, deco: 'bush', side: -2.4 - (m % 3) * 0.15 }); list.push({ d: m + 3.5 - P.x, deco: 'bush', side: 2.4 + (m % 2) * 0.2 }); }
       if (L - P.x < dMax) list.push({ d: L - P.x, deco: 'finish' });
       rivals.forEach((r) => { const rx = traceAt(r.trace, P.t, L); const d = rx - P.x; if (d > -1 && d < dMax) list.push({ d, ghost: r, rx }); });
@@ -654,13 +694,15 @@ function play(map, players, onEnd, onQuit = null) {
         const def = { h: ['hurdle', 0.82, 0], a: ['arch', 1.2, 0], c: ['crates', 0.9, 0], p: ['puddle', 0.95, 0], k: ['carrot', 0.36, 0.55], g: ['gold-carrot', 0.42, 0.55] }[o.k];
         const im = PR[def[0]]; if (!im) continue;
         const w = LW * def[1] * s, h = w * im.height / im.width, bob = o.k === 'k' || o.k === 'g' ? Math.sin(P.t * 6 + o.x) * 4 * s : 0;
+        if (o.fly) { const f = o.fly; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - f / 0.7); ctx.translate(x + o.flyX * f * W * 0.9, y - h / 2 - f * H * 0.5 + f * f * H * 0.4); ctx.rotate(o.flyX * f * 9); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore(); continue; }
+        if (o.mag) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#ff9ae6'; ctx.beginPath(); ctx.arc(x, y - def[2] * LW * s - h / 2, w * 0.7, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
         if (o.k === 'h' && o.done && o.x < P.x + 0.7 && it.d < 0) { /* 過了就不再畫翻倒 */ }
         ctx.drawImage(im, x - w / 2, y - h - def[2] * LW * s + bob, w, h);
         // 頭上的小牌子：橘色⬆＝跳、藍色⬇＝蹲、紅色✕＝換道，一眼就知道要做什麼
         if ('hac'.includes(o.k) && teach.includes(o.k) && !o.done && it.d < 30 && it.d > 0.5) signAt(o.k, x, y - h - 6 * s, Math.max(11, 26 * s), Math.min(1, (30 - it.d) / 8));
       }
       // 速度線
-      if (P.boost > 0 || slow > 0) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * rnd(0.42, 0.6); ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 50), H * 0.55 + Math.sin(a) * (r0 + 50)); ctx.stroke(); } }
+      if (P.boost > 0 || P.dash > 0 || slow > 0) { ctx.strokeStyle = P.dash > 0 ? 'rgba(255,170,235,.85)' : 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * rnd(0.42, 0.6); ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 50), H * 0.55 + Math.sin(a) * (r0 + 50)); ctx.stroke(); } }
       // 粒子
       for (const p of parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.c; if (p.kind === 'star') star(p.x, p.y, p.r * 1.4); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); } }
       ctx.globalAlpha = 1;
@@ -679,6 +721,18 @@ function play(map, players, onEnd, onQuit = null) {
       if (P.combo >= 2) { ctx.textAlign = 'right'; ctx.font = '900 24px system-ui, sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#5a3a1e'; ctx.fillStyle = '#ffb21f'; ctx.strokeText(`連續 ×${P.combo}`, W - 16, by + 58); ctx.fillText(`連續 ×${P.combo}`, W - 16, by + 58); }
       // 加成圖示
       if (buff) { ctx.textAlign = 'left'; ctx.font = '900 14px system-ui, sans-serif'; const t = BUFF_RUN[buff] + (buff === 'happy' && !P.shield ? '（用掉了）' : ''); const tw = ctx.measureText(t).width + 16; ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(12, by + 44, tw, 24, 12); ctx.fill(); ctx.fillStyle = '#5a3a1e'; ctx.fillText(t, 20, by + 61); }
+      // 招牌技能圖示（左邊，點心下面）：跑步型顯示還差幾個、力氣型顯示充電
+      {
+        const yy = by + (buff ? 74 : 44); let t = `${sk.icon} ${sk.name} Lv${sk.lv}`, f = 1;
+        if (sk.g === 'run') { const n = P.combo % sk.dashN; f = P.dash > 0 ? 1 : n / sk.dashN; t += P.dash > 0 ? ' 發動中！' : ` ${'●'.repeat(n)}${'○'.repeat(sk.dashN - n)}`; }
+        if (sk.g === 'swim') { f = 1 - P.smash / sk.smashCd; t += P.smash > 0 ? ` ${Math.ceil(P.smash)} 秒` : ' 準備好了'; }
+        ctx.textAlign = 'left'; ctx.font = '900 14px system-ui, sans-serif';
+        const tw = ctx.measureText(t).width + 16;
+        ctx.fillStyle = 'rgba(255,255,255,.92)'; roundRect(12, yy, tw, 24, 12); ctx.fill();
+        ctx.fillStyle = 'rgba(255,122,217,.35)'; roundRect(12, yy, Math.max(24, tw * f), 24, 12); ctx.fill();
+        if (P.skFlash > 0) { ctx.strokeStyle = `rgba(255,90,200,${P.skFlash / 0.6})`; ctx.lineWidth = 4; roundRect(12, yy, tw, 24, 12); ctx.stroke(); }
+        ctx.fillStyle = '#7a1f63'; ctx.fillText(t, 20, yy + 17);
+      }
       // 跳出的字
       for (const p of pops) { const a = Math.min(1, p.life * 3), yy = py - petH * 1.15 - (0.9 - p.life) * 60; ctx.globalAlpha = a; bigTextAt(p.text, view.cx, yy, 30 * p.big * (1 + Math.max(0, p.life - 0.75) * 2), p.color); ctx.globalAlpha = 1; }
       // 第一次遇到：大箭頭教學
@@ -702,6 +756,7 @@ function play(map, players, onEnd, onQuit = null) {
       const tilt = (P.lane - P.lf) * -0.25;
       ctx.save(); ctx.translate(x, py - lift); ctx.rotate(tilt); ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
       if (P.shield) { ctx.strokeStyle = 'rgba(140,210,255,.9)'; ctx.fillStyle = 'rgba(190,235,255,.22)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, py - lift - petH * 0.45, petH * 0.6, 0, 7); ctx.fill(); ctx.stroke(); }
+      if (P.dash > 0 || P.skFlash > 0) { ctx.globalAlpha = 0.35 + 0.25 * Math.sin(P.t * 24); ctx.strokeStyle = '#ff7ad9'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, py - lift - petH * 0.45, petH * 0.5, petH * 0.62, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
       if (buff && P.boost > 0) { ctx.globalAlpha = 0.35 + 0.2 * Math.sin(P.t * 20); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(x, py, petH * 0.4, petH * 0.09, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     }
     function drawPad(lane, d, S, X, Y, LW) {

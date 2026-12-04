@@ -2415,6 +2415,9 @@ body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 .bd-top .ghost:hover,.sp-box .ghost.small:hover,.bd-box .ghost:hover{border-color:var(--wood)}
 .sp-pet .sp-buff{background:#fff1b8;border-radius:999px;padding:0 6px;color:#a35a00}
 .sp-buffnote{color:#a35a00;font-weight:900}
+.sp-pet .sp-skill{background:#ffe3f6;border-radius:999px;padding:0 6px;color:#7a1f63}
+.sp-skillnote{color:#7a1f63}
+.sp-skillnote span{color:#a0588f;font-size:.92em}
 /* 運動會遊戲館＋跑酷關卡地圖（2026-12-04） */
 .sp-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
 .sp-game{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:16px;border:3px solid var(--wood);background:#fff;box-shadow:0 3px 0 var(--wood);color:var(--wood);font:inherit;cursor:pointer;touch-action:manipulation}
