@@ -2217,7 +2217,13 @@ body.ski-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 .snow-veil .btn{font:900 18px/1 var(--f-body);padding:12px 26px;border-radius:14px;border:3px solid var(--wood);background:var(--gold);color:var(--wood);box-shadow:0 3px 0 var(--wood);cursor:pointer}
 /* 聖誕：夥伴的聖誕帽、村莊的全站大聖誕樹、雪花頭像框（js/snow.js、park_snow.sql） */
 .actor .body img.hat{--hx:50;--hy:6;--hw:46;--ht:0;position:absolute;left:calc(50% + (var(--hx) - 50) * var(--f) * 1%);top:calc(var(--hy) * 1%);width:calc(var(--hw) * 1%);height:auto;object-fit:fill;transform:translate(-50%,-78%) rotate(calc(var(--ht) * var(--f) * 1deg)) scaleX(var(--f));transform-origin:50% 78%;filter:none;z-index:2}
-.actor .body img.hat[hidden]{display:none}
+.actor .body img.hat[hidden],.actor .body .hat.star[hidden]{display:none}
+/* 第 4 層發光星星頭飾：弧形髮箍底部對著帽沿、比頭窄一點；光暈用小元素的 opacity/scale 動畫（不掛 filter，iPhone 才不會閃退） */
+.actor .body .hat.star{--hx:50;--hy:6;--hw:46;--ht:0;position:absolute;display:block;left:calc(50% + (var(--hx) - 50) * var(--f) * 1%);top:calc(var(--hy) * 1%);width:calc(var(--hw) * 1%);transform:translate(-50%,-86%) rotate(calc(var(--ht) * var(--f) * 1deg));transform-origin:50% 86%;z-index:2;pointer-events:none}
+.actor .body .hat.star img{display:block;width:100%;height:auto;position:relative}
+.actor .body .hat.star i{position:absolute;left:50%;top:38%;width:95%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,244,170,.95) 0,rgba(255,214,90,.55) 32%,rgba(255,214,90,0) 66%);animation:xstar 1.6s ease-in-out infinite alternate}
+@keyframes xstar{from{opacity:.45;scale:.8}to{opacity:1;scale:1.12}}
+@media (prefers-reduced-motion:reduce){.actor .body .hat.star i{animation:none;opacity:.8}}
 .xtree{position:relative;display:inline-block;width:64px;aspect-ratio:320/658}
 .xtree img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .xtree .xt-dim{filter:grayscale(.8) brightness(.75) saturate(.6)}
@@ -2240,7 +2246,9 @@ body.ski-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 .xtiers b{font-size:12px}
 .xtiers small{font-size:11px;line-height:1.2}
 .xtiers em{font-style:normal;font-size:10px;color:#7a5a20}
-.xhat{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px}
+.xhat{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:8px;font-size:14px}
+.xhat label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+.xhat small{flex-basis:100%;color:#7a5a20;font-size:12px}
 @media (max-width:520px){.xtiers{grid-template-columns:repeat(3,1fr)}}
 .av.fr-snowflake{background:linear-gradient(145deg,#ffffff,#bfe6ff 45%,#5aa7e8);box-shadow:0 0 calc(var(--av)*.1) rgba(150,210,255,.9),0 3px 6px rgba(0,0,0,.2)}
 .av.fr-snowstar{background:conic-gradient(#ff5a5a,#ffd84d,#4fc96a,#ffd84d,#ff5a5a);box-shadow:0 0 calc(var(--av)*.14) rgba(255,215,90,.95),0 3px 6px rgba(0,0,0,.2)}
