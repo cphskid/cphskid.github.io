@@ -39,6 +39,13 @@ function showConverted() {
   }, 800);
 }
 export function set(s) { if (s) st = { ...st, ...s }; dispatchEvent(new CustomEvent('park:snow', { detail: st })); }
+// 每日任務剛做完（雪花 +5、月曆多一次補開機會）：跟伺服器重讀一次，月曆、雪花數字馬上跟著變，不用重新整理頁面。
+// 讀不到就用手上的，不會讓按鈕消失。
+export async function refresh() {
+  if (!st) return st;
+  try { const s = await auth.snow.me(); if (s) { st = s; set(); } } catch { /* 用手上的 */ }
+  return st;
+}
 
 export const SNOW = '<img class="snow-ic" src="img/xmas/snow.webp" alt="雪花">';
 
@@ -92,6 +99,9 @@ export function openAdvent({ onGift } = {}) {
   veil.className = 'snow-veil';
   document.body.appendChild(veil);
   paint();
+  // 先畫手上的，再跟伺服器對一次（剛做完每日任務、剛玩完關卡，補開機會和加倍才算得準）；孩子已經點了格子就不重畫
+  const mine = veil, before = JSON.stringify(st?.advent ?? null);
+  refresh().then(() => { if (veil === mine && !veil.querySelector('.note.ok, .note.bad') && JSON.stringify(st?.advent ?? null) !== before) paint(); });
   function paint(msg = null) {
     const a = st.advent ?? { today: 0, opened: [], makeups: 0 };
     const op = new Map(a.opened.map((x) => [x.day, x]));
