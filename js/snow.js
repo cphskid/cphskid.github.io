@@ -17,7 +17,26 @@ export async function load() {
   // 全站煙火的日期與特別款（js/fireworks.js 存起來，其他遊戲也讀得到）
   const fw = st?.tree?.fw;
   if (fw) window.ParkFireworks?.configure({ from: fw.from, to: fw.to, nyFrom: fw.ny_from, nyTo: fw.ny_to, special: !!fw.special });
+  showConverted();
   return st;
+}
+// 活動結束後第一次進來：告訴孩子雪花換成了多少時光幣（只跳一次，2026-12-04 Chuck 選 C 匯率）
+let convShown = false;
+function showConverted() {
+  const c = st?.converted;
+  if (!c || convShown) return;
+  convShown = true;
+  try { if (localStorage.getItem('park:snow-conv') === '1') return; localStorage.setItem('park:snow-conv', '1'); } catch { /* 存不到就每次開都說一次 */ }
+  setTimeout(() => {
+    const v = document.createElement('div');
+    v.className = 'veil';
+    v.innerHTML = `<div class="snow-box" role="dialog" aria-modal="true" aria-label="雪花換時光幣"><button class="x" data-close aria-label="關閉"></button>
+      <div class="head"><img src="img/xmas/snow.webp" alt=""><div><h2>聖誕活動結束囉！</h2>
+      <p>你留下的 <b>${c.snow}</b> 片雪花結晶，變成了 <b>${c.coins}</b> 枚時光幣，已經放進你的錢包。謝謝你一起點亮大聖誕樹！</p></div></div>
+      <div class="row end"><button type="button" class="btn go" data-close>太棒了</button></div></div>`;
+    v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('[data-close]')) v.remove(); });
+    document.body.appendChild(v);
+  }, 800);
 }
 export function set(s) { if (s) st = { ...st, ...s }; dispatchEvent(new CustomEvent('park:snow', { detail: st })); }
 
@@ -59,7 +78,7 @@ export function todayHtml() {
   return `<div class="snow-today"><p class="lab">今天的雪花 ${SNOW}</p>${rows.map(([k, n, how]) => {
     const got = st.today?.[k] ?? 0, cap = st.caps?.[k] ?? 0;
     return `<div class="srow${got >= cap ? ' done' : ''}"><b>${n}</b><small>${how}</small><span>${got}/${cap}</span></div>`;
-  }).join('')}<small class="tip">每天最多 40 片；降臨月曆的雪花另外算（12/1 起，那天有去島上冒險，月曆的雪花加倍）。12/31 活動結束時，剩下的雪花每 10 片換 50 時光幣。</small></div>`;
+  }).join('')}<small class="tip">每天最多 40 片；降臨月曆的雪花另外算（12/1 起，那天有去島上冒險，月曆的雪花加倍）。12/31 活動結束後，沒用完的雪花 1/1 會自動換成時光幣：前 100 片每片 15 枚，超過的每片 10 枚，一片都不浪費！</small></div>`;
 }
 
 // ---------- 降臨月曆 ----------

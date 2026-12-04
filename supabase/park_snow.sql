@@ -237,7 +237,7 @@ begin
 end;
 $$;
 
--- 活動結束：剩下的雪花 10 片換 50 時光幣（一個人一次）
+-- 活動結束：剩下的雪花換時光幣（一個人一次）。2026-12-04 Chuck 選 C：前 100 片每片 15 幣、超過的每片 10 幣，零頭也換
 create or replace function public.park_snow_convert(p_student uuid)
 returns int language plpgsql security definer set search_path = public, pg_temp as $$
 declare c public.park_snow_cfg; v_bal int; v_coins int;
@@ -246,7 +246,7 @@ begin
   if public.park_today() <= c.ends then return 0; end if;
   if exists (select 1 from public.park_snow_ledger where student_id = p_student and source = 'convert:' || c.ends) then return 0; end if;
   v_bal := public.park_snow_balance(p_student);
-  v_coins := (v_bal / 10) * 50;
+  v_coins := least(v_bal, 100) * 15 + greatest(v_bal - 100, 0) * 10;
   if v_bal <= 0 then return 0; end if;
   insert into public.park_snow_ledger (student_id, source, kind, amount) values (p_student, 'convert:' || c.ends, 'convert', -v_bal);
   if v_coins > 0 then perform public.park_coin_grant(p_student, 'snow-convert:' || c.ends, v_coins, null, '聖誕活動剩下的雪花結晶換成時光幣'); end if;
@@ -286,7 +286,8 @@ begin
       'mine', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0), 0),
       'mine_today', coalesce((select sum(amount) from public.park_snow_ledger where student_id = v_me and amount > 0 and day = v_today), 0)),
     'card', exists (select 1 from public.park_snow_ledger where student_id = v_me and source = 'card:first'),
-    'converted', v_conv);
+    'converted', (select jsonb_build_object('snow', -l.amount, 'coins', coalesce((select g.amount from public.park_coin_ledger g where g.student_id = v_me and g.source = 'snow-convert:' || c.ends), 0))
+                    from public.park_snow_ledger l where l.student_id = v_me and l.source = 'convert:' || c.ends));
 end;
 $$;
 
