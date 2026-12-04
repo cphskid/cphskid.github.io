@@ -138,12 +138,17 @@ if (q.get('snow')) {
 // ?sports=1：寵物運動會用假的資料（兩位同學有影子紀錄）；&go=1 直接打開運動會
 if (q.get('sports')) {
   const cups = {}, best = {};
+  // &lv=N：假裝前 N 關都過了（各 2 顆星）
+  const LVS = {}; for (let i = 1; i <= +(q.get('lv') ?? 0); i++) LVS[i] = { stars: 2, best: 3500, plays: 1 };
   const tr = (sec, L) => { const a = []; for (let t = 0; t < sec + .2; t += .2) a.push(Math.round(Math.min(L, L * Math.max(0, t - .6) / (sec - .6)) * 10)); return a; };
   Object.assign(auth.sports, {
     me: async () => ({ cups, best }),
     ghosts: async () => ({ 'meadow-run': [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 2650, trace: tr(26.5, 260) }],
       'garden-jump': [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 96 }, { nick: '小樹', species: 'kitten', stage: 3, name: '咪咪', score: 128 }],
       'brook-run': [{ nick: '小樹', species: 'kitten', stage: 3, name: '咪咪', score: 1420, trace: tr(14.2, 64) }], 'windmill-jump': [] }),
+    lvMe: async () => ({ levels: { ...LVS } }),
+    lvGhosts: async (g, n) => (n <= 3 ? [{ nick: '芸芸', species: 'deer', stage: 2, name: '小鹿', score: 3300, trace: tr(33, [300, 340, 380][n - 1]) }] : []),
+    lvDone: async (g, n, stars, score) => { const o = LVS[n] ?? { stars: 0, best: 99999, plays: 0 }; const ns = Math.max(0, stars - o.stars); LVS[n] = { stars: Math.max(o.stars, stars), best: Math.min(o.best, score), plays: o.plays + 1 }; return { levels: { ...LVS }, newStars: ns }; },
     done: async (cup, runs, pts, medal) => { const prev = cups[cup]?.medal ?? 0; cups[cup] = { medal: Math.max(prev, medal), best: pts, plays: (cups[cup]?.plays ?? 0) + 1 }; return { cups, best, newMedal: medal > prev }; },
   });
 }

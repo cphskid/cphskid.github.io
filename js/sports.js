@@ -42,6 +42,23 @@ export const CUPS = {
     { id: 'windmill-jump', ev: 'jump', name: '風車山丘', wind: true, goal: '有風！綠區會上下晃，看準了再放開', tip: '看右上角的風向袋，風小的時候比較好抓' },
   ] },
 };
+// 跑酷關卡（遊戲館）：kinds＝這關會出現的東西、teach＝這關第一次教的（只有這些有頭上牌子、大箭頭和左下說明）
+// h 欄架（跳）、a 彩旗拱門（蹲）、c 木箱（換道）、p 水窪、b 加速板。★ 跑完（冠軍賽要跑贏冠軍）、★★ target 秒內、★★★ 再加沒撞到＋金胡蘿蔔全拿
+const LV = (n, name, len, o) => ({ id: `dash-${n}`, n, name, len, ev: 'dash', seed: 100 + n, bg: 'bg-meadow', hz: 0.36, puddles: 0, kinds: 'hac', teach: '',
+  target: Math.round(len / 11.2 + 1.5), ...o, intro: o.teach ?? '' });
+export const DASH_LEVELS = [
+  LV(1, '第一次衝刺', 300, { kinds: 'ha', teach: 'ha', gap: 27, goal: '欄架往上滑跳過去，拱門往下滑蹲過去' }),
+  LV(2, '木箱小路', 340, { kinds: 'hac', teach: 'c', gap: 25, goal: '木箱要往左或往右滑，換跑道閃開' }),
+  LV(3, '草原小徑', 380, { gap: 24, goal: '跳、蹲、換道都會出現，看準了再滑' }),
+  LV(4, '胡蘿蔔大道', 400, { gap: 22, carrots: 0.95, goal: '沿路吃胡蘿蔔，越吃越快' }),
+  LV(5, '草原冠軍賽', 420, { gap: 21, boss: true, champ: '草原冠軍・小鹿', champSp: 'deer', goal: '跑贏草原冠軍，就能去小溪邊！' }),
+  LV(6, '水窪小溪', 400, { bg: 'bg-brook', hz: 0.55, kinds: 'hacp', teach: 'p', puddles: 0.5, gap: 23, goal: '水窪會變慢，跳過去或換跑道' }),
+  LV(7, '加速板', 430, { bg: 'bg-brook', hz: 0.55, kinds: 'hacpb', puddles: 0.35, boosts: 0.7, gap: 22, goal: '踩黃色加速板可以衝刺！' }),
+  LV(8, '石頭灘', 450, { bg: 'bg-brook', hz: 0.55, kinds: 'hacp', puddles: 0.5, gap: 20, goal: '障礙變密了，看準了再滑' }),
+  LV(9, '柳樹長廊', 480, { bg: 'bg-brook', hz: 0.55, kinds: 'hacpb', puddles: 0.4, gap: 19, goal: '最後衝刺前的練習，保持連續閃過' }),
+  LV(10, '小溪冠軍賽', 500, { bg: 'bg-brook', hz: 0.55, kinds: 'hacpb', puddles: 0.4, gap: 19, boss: true, champ: '小溪冠軍・石虎', champSp: 'leopard-cat', goal: '跑贏小溪冠軍！' }),
+];
+DASH_LEVELS.forEach((L) => { if (L.boss) L.champT = L.target - 1.5; });
 const POINTS = [10, 8, 6, 4, 2];
 const low = (ev) => ev === 'run' || ev === 'dash';     // 分數越小越好
 
@@ -112,7 +129,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
       <div class="row end"><button type="button" class="btn" data-go>出發比賽！</button></div>
     </div>`;
     paintPick(); paintBuff();
-    $('[data-close]', veil).onclick = done;
+    $('[data-close]', veil).onclick = () => { sfx('SE-01'); hub(); };
     veil.querySelectorAll('[data-pet]').forEach((b) => { b.onclick = () => {
       pick = pets.find((p) => String(p.id) === b.dataset.pet); sfx('SE-01');
       veil.querySelectorAll('.sp-pet').forEach((x) => x.classList.toggle('on', x === b)); paintBuff();
@@ -237,12 +254,159 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     openBoardBtn();
   }
 
-  intro();
+  // ===== 遊戲館（2026-12-04 Chuck：四個遊戲不綁在一起，單選一個遊戲一關一關過；盃賽是另一種玩法）=====
+  let lv = null;          // 跑酷關卡進度 {levels: {"1": {stars, best, plays}}}
+  const lvStars = () => Object.values(lv?.levels ?? {}).reduce((a, l) => a + (l.stars || 0), 0);
+  const lvTop = () => { let n = 1; while (lv?.levels?.[n]?.stars >= 1 && n < DASH_LEVELS.length) n++; return n; };   // 最遠能玩第幾關
+  function hub() {
+    dropCanvas();
+    if (!pets.length) return intro();
+    veil.innerHTML = `<div class="sp-box sp-hub" role="dialog" aria-modal="true" aria-label="寵物運動會">
+      <button class="x" data-close aria-label="關閉"></button>
+      <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會</h2><p>挑一個遊戲，帶夥伴一關一關挑戰！</p></div></div>
+      <div class="sp-games">
+        <button type="button" class="sp-game" data-game="dash"><img src="img/sports/run/carrot.webp" alt=""><b>跑酷衝刺</b><span data-dash-state>第 1 關</span></button>
+        <button type="button" class="sp-game" data-game="jump"><img src="img/sports/cup-3.webp" alt=""><b>跳高</b><span>練習一場・關卡製作中</span></button>
+        <button type="button" class="sp-game" data-game="cup"><img src="img/sports/cup-1.webp" alt=""><b>草原盃</b><span data-cup-state>四場連比拿獎盃</span></button>
+        <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>划龍舟</b><span>施工中</span></button>
+        <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>接飛盤</b><span>施工中</span></button>
+      </div></div>`;
+    $('[data-close]', veil).onclick = done;
+    const paint = () => {
+      const d = $('[data-dash-state]', veil); if (d && lv) d.textContent = `第 ${lvTop()} 關・★ ${lvStars()}/${DASH_LEVELS.length * 3}`;
+      const c = $('[data-cup-state]', veil); const m = me?.cups?.[cup]; if (c && m?.medal) c.textContent = `最好：${['', '銅盃', '銀盃', '金盃'][m.medal]}`;
+    };
+    paint();
+    auth.sports.lvMe('dash').then((x) => { lv = x; paint(); }).catch(() => {});
+    veil.querySelector('[data-game="dash"]').onclick = () => { sfx('SE-01'); levelMap(); };
+    veil.querySelector('[data-game="cup"]').onclick = () => { sfx('SE-01'); intro(); };
+    veil.querySelector('[data-game="jump"]').onclick = () => { sfx('SE-01'); jumpPractice(); };
+  }
+
+  // 夥伴選擇列（關卡地圖、跳高練習共用）
+  const petRow = () => `<div class="sp-pets sp-pets-row">${pets.map((p) => `<button type="button" class="sp-pet${p.id === pick?.id ? ' on' : ''}" data-pet="${p.id}">
+      <img src="img/pet/${esc(p.species)}/${p.stage || 1}-idle.webp" alt=""><b>${esc(p.name || SPECIES[p.species] || '夥伴')}</b>
+      <small>跑 ${starHtml(stars(ability(p.species, p.stage, 'run')))}</small>${buffOf(p) ? `<small class="sp-buff" title="${BUFF_RUN[buffOf(p)]}">${[...BUFF_RUN[buffOf(p)]][0]} 點心</small>` : ''}</button>`).join('')}</div>
+    <p class="sp-note sp-buffnote"></p>`;
+  const wirePets = () => {
+    veil.querySelectorAll('[data-pet]').forEach((b) => { b.onclick = () => {
+      pick = pets.find((p) => String(p.id) === b.dataset.pet); sfx('SE-01');
+      veil.querySelectorAll('.sp-pet').forEach((x) => x.classList.toggle('on', x === b)); paintBuff();
+    }; });
+    paintBuff();
+  };
+
+  function levelMap() {
+    dropCanvas();
+    const zones = [{ name: '草原', from: 1, to: 5, bg: 'bg-meadow' }, { name: '小溪邊', from: 6, to: 10, bg: 'bg-brook' }];
+    const top = lvTop();
+    const node = (L) => {
+      const st = lv?.levels?.[L.n]?.stars || 0, open = L.n <= top;
+      return `<button type="button" class="sp-lv${open ? '' : ' lock'}${L.boss ? ' boss' : ''}${L.n === top && !st ? ' now' : ''}" data-lv="${L.n}" ${open ? '' : 'disabled'}>
+        <i>${open ? L.n : '🔒'}</i><b>${esc(L.name)}</b><span class="sp-st">${'★'.repeat(st)}<em>${'★'.repeat(3 - st)}</em></span></button>`;
+    };
+    veil.innerHTML = `<div class="sp-box sp-map" role="dialog" aria-modal="true" aria-label="跑酷衝刺關卡">
+      <button class="x" data-back aria-label="回遊戲館"></button>
+      <h2>跑酷衝刺</h2><p class="sp-cupstate">★ ${lvStars()}/${DASH_LEVELS.length * 3}・第 5、10 關是冠軍賽，要跑贏冠軍才能往下走</p>
+      ${zones.map((z) => `<h3 class="sp-zone" style="background-image:url(img/sports/run/${z.bg}.webp)"><span>${z.name}</span></h3>
+        <div class="sp-lvs">${DASH_LEVELS.filter((L) => L.n >= z.from && L.n <= z.to).map(node).join('')}</div>`).join('')}
+      <h3>誰要上場？</h3>${petRow()}
+      </div>`;
+    $('[data-back]', veil).onclick = () => { sfx('SE-01'); hub(); };
+    wirePets();
+    veil.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => { sfx('SE-01'); levelCard(DASH_LEVELS[+b.dataset.lv - 1]); }; });
+    if (!lv) auth.sports.lvMe('dash').then((x) => { lv = x; if (veil && $('.sp-map', veil)) levelMap(); }).catch(() => {});
+    $('.sp-lv.now', veil)?.scrollIntoView?.({ block: 'center' });
+  }
+
+  function levelCard(L) {
+    const st = lv?.levels?.[L.n];
+    veil.innerHTML = `<div class="sp-box sp-card" role="dialog" aria-modal="true">
+      <p class="sp-n">第 ${L.n} 關${L.boss ? '・冠軍賽' : ''}</p>
+      <div class="sp-mapimg" style="background-image:url(img/sports/run/${L.bg}.webp);background-position:center ${Math.round(L.hz * 100)}%"><b>${esc(L.name)}</b><span>${L.boss ? `跑贏 ${esc(L.champ)}` : '跑酷衝刺'}</span></div>
+      <p class="sp-goal">${esc(L.goal)}</p>
+      <ul class="sp-stars3"><li>★ ${L.boss ? `跑贏冠軍（${(L.champT).toFixed(1)} 秒）` : '跑到終點'}</li><li>★★ ${L.target} 秒內</li><li>★★★ ${L.target} 秒內、沒撞到、金胡蘿蔔全拿</li></ul>
+      ${st ? `<p class="sp-tip">我的最好：${(st.best / 100).toFixed(2)} 秒・${'★'.repeat(st.stars)}</p>` : ''}
+      <div class="row end"><button type="button" class="btn ghost" data-back>關卡地圖</button><button type="button" class="btn" data-go>開始！</button></div></div>`;
+    $('[data-back]', veil).onclick = () => { sfx('SE-01'); levelMap(); };
+    $('[data-go]', veil).onclick = () => { sfx('SE-01'); startLevel(L); };
+  }
+
+  async function startLevel(L) {
+    veil.innerHTML = '<div class="sp-loading"><img src="img/sports/gate.webp" alt=""><p>選手進場中…</p></div>';
+    const [ghosts, art] = await Promise.all([auth.sports.lvGhosts('dash', L.n).catch(() => []), petArt(pick.species, pick.stage || 1)]);
+    const rivals = (ghosts ?? []).slice(0, 3).map((g) => ({ nick: g.nick, species: g.species, stage: g.stage, name: g.name, runs: { [L.id]: g }, label: `${g.nick} 的${g.name || SPECIES[g.species] || '夥伴'}` }));
+    const bots = Object.keys(SPECIES).filter((s) => s !== pick.species && !rivals.some((r) => r.species === s)).sort(() => Math.random() - 0.5);
+    if (L.boss) rivals.unshift({ species: L.champSp, stage: 3, runs: {}, label: L.champ, fixed: L.champT, champ: true });
+    while (rivals.length < 3) { const sp = bots.pop(); rivals.push({ species: sp, stage: 1 + Math.floor(Math.random() * 3), runs: {}, label: `${SPECIES[sp]}選手`, fixed: L.target * rnd(1.04, 1.22) }); }
+    await Promise.all(rivals.map(async (r) => { r.art = await petArt(r.species, r.stage); }));
+    const players = [{ me: true, label: pick.name || SPECIES[pick.species], species: pick.species, stage: pick.stage || 1, art, pts: 0, buff: buffOf(pick) },
+      ...rivals.map((r) => ({ ...r, pts: 0 }))];
+    play(L, players, (myScore, trace, row, stats) => levelResult(L, myScore, trace, row, stats), () => levelMap());
+  }
+
+  async function levelResult(L, myScore, trace, row, stats) {
+    dropCanvas();
+    const t = myScore / 100, champ = row.find((r) => r.p.champ);
+    const clear = L.boss ? t < L.champT : true;
+    const n = !clear ? 0 : t <= L.target ? (stats.hits === 0 && stats.gold >= stats.goldTotal ? 3 : 2) : 1;
+    const place = row.findIndex((r) => r.p.me) + 1;
+    if (n) sfx('SE-20');
+    const next = DASH_LEVELS[L.n];
+    veil.innerHTML = `<div class="sp-box sp-res" role="dialog" aria-modal="true">
+      <h2>第 ${L.n} 關・${esc(L.name)}</h2>
+      <p class="sp-bigstars">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}" style="animation-delay:${k * 0.25}s">★</i>`).join('')}</p>
+      <p class="sp-goal">${clear ? (L.boss ? `跑贏${esc(L.champ)}了！` : '過關！') : `差一點！要跑贏${esc(L.champ)}（${L.champT.toFixed(1)} 秒）`}</p>
+      <p class="sp-tip">${t.toFixed(2)} 秒・第 ${place} 名・撞到 ${stats.hits} 次・金胡蘿蔔 ${stats.gold}/${stats.goldTotal}</p>
+      ${n && n < 3 ? `<p class="sp-tip">${n === 1 ? `在 ${L.target} 秒內跑完可以拿第 2 顆星` : '沒撞到、金胡蘿蔔全拿，就有第 3 顆星'}</p>` : ''}
+      <ol class="sp-rank">${row.map((r, k) => `<li class="${r.p.me ? 'me' : ''}"><i>${k + 1}</i><img src="img/pet/${esc(r.p.species)}/${r.p.stage}-${k === 0 ? 'cheer' : 'idle'}.webp" alt="">
+        <b>${esc(r.p.label)}</b><span>${(r.score / 100).toFixed(2)} 秒</span></li>`).join('')}</ol>
+      <p class="sp-save">${n ? '存紀錄中…' : ''}</p>
+      <div class="row end"><button type="button" class="btn ghost" data-map>關卡地圖</button><button type="button" class="btn ghost" data-again>再跑一次</button>
+        ${clear && next ? '<button type="button" class="btn" data-next>下一關</button>' : ''}</div></div>`;
+    $('[data-map]', veil).onclick = () => { sfx('SE-01'); levelMap(); };
+    $('[data-again]', veil).onclick = () => { sfx('SE-01'); startLevel(L); };
+    const nb = $('[data-next]', veil); if (nb) nb.onclick = () => { sfx('SE-01'); levelCard(next); };
+    if (!n) return;
+    try {
+      lv = await auth.sports.lvDone('dash', L.n, n, myScore, pick.species, pick.stage || 1, pick.name || '', trace);
+      const s = $('.sp-save', veil); if (s) s.textContent = lv?.newStars ? `拿到 ${lv.newStars} 顆新星星！同學跑這關時會看到你的影子。` : '紀錄存好了！';
+    } catch (e) { const s = $('.sp-save', veil); if (s) s.textContent = `紀錄沒存到：${e.message}`; }
+  }
+
+  // 跳高：關卡還在做，先能單獨練習一場
+  function jumpPractice() {
+    veil.innerHTML = `<div class="sp-box sp-card" role="dialog" aria-modal="true">
+      <p class="sp-n">跳高・練習</p>
+      <div class="sp-mapimg" style="background-image:url(img/sports/garden-jump.webp)"><b>花園跳台</b><span>跳高</span></div>
+      <p class="sp-goal">按住蓄力，指針到綠色時放開</p>
+      <h3>誰要上場？</h3>${petRow()}
+      <div class="row end"><button type="button" class="btn ghost" data-back>回遊戲館</button><button type="button" class="btn" data-go>開始！</button></div></div>`;
+    wirePets();
+    $('[data-back]', veil).onclick = () => { sfx('SE-01'); hub(); };
+    $('[data-go]', veil).onclick = async () => {
+      sfx('SE-01');
+      const map = C.maps.find((m) => m.id === 'garden-jump');
+      const art = await petArt(pick.species, pick.stage || 1);
+      const bots = Object.keys(SPECIES).filter((s) => s !== pick.species).sort(() => Math.random() - 0.5).slice(0, 3);
+      const rivals = await Promise.all(bots.map(async (sp) => { const stage = 1 + Math.floor(Math.random() * 3); return { species: sp, stage, runs: {}, label: `${SPECIES[sp]}選手`, art: await petArt(sp, stage), pts: 0 }; }));
+      const players = [{ me: true, label: pick.name || SPECIES[pick.species], species: pick.species, stage: pick.stage || 1, art, pts: 0, buff: buffOf(pick) }, ...rivals];
+      play(map, players, (s, tr, row) => { dropCanvas(); const fmt = (v) => (v == null ? '沒跳過' : `${v} 公分`);
+        veil.innerHTML = `<div class="sp-box sp-res" role="dialog" aria-modal="true"><h2>跳高練習成績</h2>
+          <ol class="sp-rank">${row.map((r, k) => `<li class="${r.p.me ? 'me' : ''}"><i>${k + 1}</i><img src="img/pet/${esc(r.p.species)}/${r.p.stage}-idle.webp" alt=""><b>${esc(r.p.label)}</b><span>${fmt(r.score)}</span></li>`).join('')}</ol>
+          <div class="row end"><button type="button" class="btn ghost" data-back>回遊戲館</button><button type="button" class="btn" data-again>再跳一次</button></div></div>`;
+        $('[data-back]', veil).onclick = () => { sfx('SE-01'); hub(); };
+        $('[data-again]', veil).onclick = () => { sfx('SE-01'); jumpPractice(); };
+      }, () => hub());
+    };
+  }
+
+  hub();
 }
 
 // ---------- 一場比賽（canvas） ----------
-// onEnd(myScore, trace, row)：row＝這場名次 [{p, score}]，也會順便把分數加進 players[].pts
-function play(map, players, onEnd) {
+// onEnd(myScore, trace, row, stats)：row＝這場名次 [{p, score}]，也會順便把分數加進 players[].pts；onQuit：按 ✕ 離開比賽（預設關掉運動會）
+function play(map, players, onEnd, onQuit = null) {
   veil.innerHTML = `<canvas class="sp-cv"></canvas>
     <div class="sp-hud"><b data-title>${esc(map.name)}</b><span data-t></span></div>
     <p class="sp-goalbar" data-goal>${esc(map.goal)}</p>
@@ -256,11 +420,11 @@ function play(map, players, onEnd) {
   addEventListener('resize', fit);
   const bgP = img(`img/sports/${map.id}.webp`);
   let bg = null; bgP.then((b) => { bg = b; });
-  $('[data-quit]', veil).onclick = () => { removeEventListener('resize', fit); close(); };
-  const end = (myScore, trace, row) => {
+  $('[data-quit]', veil).onclick = () => { removeEventListener('resize', fit); cancelAnimationFrame(raf); keyOff?.(); keyOff = null; if (onQuit) onQuit(); else close(); };
+  const end = (myScore, trace, row, stats = {}) => {
     removeEventListener('resize', fit); cancelAnimationFrame(raf); keyOff?.(); keyOff = null;
     row.forEach((r, k) => { r.p.pts += POINTS[k] ?? 0; });
-    onEnd(myScore, trace, row);
+    onEnd(myScore, trace, row, stats);
   };
   const setGoal = (t) => { const g = $('[data-goal]', veil); if (g && g.textContent !== t) { g.textContent = t; g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); } };
   if (map.ev === 'dash') dashRace(); else jumpEvent();
@@ -308,11 +472,13 @@ function play(map, players, onEnd) {
     ['SE-209', 'SE-210', 'SE-211', 'SE-212', 'SE-213', 'SE-214', 'SE-215', 'SE-216', 'SE-217', 'SE-218'].forEach((c) => sfx(c, 0));   // 先載好，第一下才不會慢半拍
     const art = { ...me.art };
     const P = { x: 0, v: 0, lane: 0, lf: 0, jt: -1, dt: -1, stun: 0, inv: 0, boost: buff === 'run' ? 3 : 0, splash: 0,
-      shield: buff === 'happy', t: 0, done: null, trace: [], tr: 0, combo: 0, best: 0, laneAt: -9, sq: 0 };
+      shield: buff === 'happy', t: 0, done: null, trace: [], tr: 0, combo: 0, best: 0, laneAt: -9, sq: 0, hits: 0 };
+    const teach = map.teach ?? '';   // 這關要教的障礙：只有這些有牌子、大箭頭、左下說明
     // 對手：同學有「這種新跑道」的影子就重播，舊的側面跑法紀錄（長度不同）不用，改照他夥伴的能力模擬
     const rivals = players.slice(1).map((p, k) => {
       const g = p.runs?.[map.id];
       const lane = [-1, 1, -1, 1][k] ?? 0;
+      if (p.fixed) { const time = p.fixed, tr = []; for (let t = 0; t < time + 0.2; t += 0.2) tr.push(Math.round(Math.min(L, L * Math.max(0, t - 0.3) / (time - 0.3)) * 10)); return { p, trace: tr, time, lane }; }
       if (g?.trace?.length > 10 && g.trace[g.trace.length - 1] >= L * 10 - 5 && g.score / 100 > L / 20) return { p, trace: g.trace, time: g.score / 100, lane };
       const a = ability(p.species, p.stage, 'run'), v = (9 + 2.5 * a) * rnd(0.86, 0.97);
       const time = L / v + rnd(0.4, 2.6);
@@ -374,7 +540,7 @@ function play(map, players, onEnd) {
     const hit = (why) => {
       if (P.inv > 0) return;
       if (P.shield) { P.shield = false; P.inv = 0.8; pop('保護泡泡擋住了！', '#9fe0ff'); sfx('SE-215'); burst(view.cx, view.py - view.petH * 0.5, 16, '#bfeaff', 200); return; }
-      P.stun = 0.7; P.inv = 1.2; P.v *= 0.3; P.boost = 0; P.combo = 0; P.jt = -1; P.dt = -1;
+      P.hits++; P.stun = 0.7; P.inv = 1.2; P.v *= 0.3; P.boost = 0; P.combo = 0; P.jt = -1; P.dt = -1;
       stop = 0.09; shake = 12; sfx('SE-210'); buzz(70); pop(why, '#fff', 1); burst(view.cx, view.py - 10, 12, '#d9b38c', 180);
       setGoal('撞到了！看清楚再閃');
     };
@@ -418,9 +584,9 @@ function play(map, players, onEnd) {
       if (P.x >= L) { P.done = P.t; P.trace.push(L * 10); slow = 0.9; sfx('SE-216'); buzz([30, 60, 30, 60, 30]); burst(view.cx, view.py - view.petH, 30, '#ffe066', 260, 'star'); }
       // 左下提示跟著前面最近的障礙走
       if (P.stun <= 0) {
-        const ah = course.find((o) => !o.done && o.x - P.x > 0 && o.x - P.x < 16 && Math.abs(o.lane - P.lane) < 0.5 && 'hac'.includes(o.k));
-        if (ah) { setGoal({ h: '欄架！往上滑（或點一下）跳過去', a: '彩旗拱門！往下滑蹲過去', c: '木箱！往左或往右滑，換跑道' }[ah.k]); if (!tutor[ah.k] && ah.x - P.x < 12) tutor[ah.k] = { t: 1.6, k: ah.k }; }
-        else if (P.boost > 0) setGoal('加速中！'); else setGoal('吃胡蘿蔔會加速，漂亮閃過有「完美」');
+        const ah = course.find((o) => !o.done && o.x - P.x > 0 && o.x - P.x < 16 && Math.abs(o.lane - P.lane) < 0.5 && 'hacp'.includes(o.k) && teach.includes(o.k));
+        if (ah) { setGoal({ h: '欄架！往上滑（或點一下）跳過去', a: '彩旗拱門！往下滑蹲過去', c: '木箱！往左或往右滑，換跑道', p: '水窪！跳過去或換跑道' }[ah.k]); if (!tutor[ah.k] && ah.x - P.x < 12) tutor[ah.k] = { t: 1.6, k: ah.k }; }
+        else if (P.boost > 0) setGoal('加速中！'); else if (P.combo >= 2) setGoal(`連續閃過 ${P.combo} 個！`); else setGoal(map.goal || '吃胡蘿蔔會加速，漂亮閃過有「完美」');
       }
     }
 
@@ -441,7 +607,7 @@ function play(map, players, onEnd) {
       draw(real);
       if (P.done && endT > 2.2) {
         const row = [{ p: players[0], score: Math.round(P.done * 100) }, ...rivals.map((r) => ({ p: r.p, score: Math.round(r.time * 100) }))].sort((a, b) => a.score - b.score);
-        return end(Math.round(P.done * 100), P.trace, row);
+        return end(Math.round(P.done * 100), P.trace, row, { hits: P.hits, gold: course.filter((o) => o.k === 'g' && o.got).length, goldTotal: course.filter((o) => o.k === 'g').length });
       }
       raf = requestAnimationFrame(step);
     }
@@ -453,7 +619,7 @@ function play(map, players, onEnd) {
       const LW = LW0 * (1 + 0.06 * Math.min(1, P.boost));          // 加速時畫面微微拉寬
       const cx = W / 2 - P.lf * LW * (portrait ? 0.62 : 0.4);                         // 換道時鏡頭跟一點
       const D0 = 4.5, S = (d) => D0 / (D0 + d), Y = (d) => hy + (py - hy) * S(d), X = (lane, d) => cx + lane * LW * S(d);
-      const petH = LW * (portrait ? 1.5 : 1.15);
+      const petH = LW * (portrait ? 1.1 : 0.9);
       view = { cx: X(P.lf, 0), py, petH };
       ctx.save();
       if (shake > 0.3) ctx.translate(rnd(-shake, shake), rnd(-shake, shake));
@@ -482,7 +648,7 @@ function play(map, players, onEnd) {
         if (it.me) { drawMe(X(P.lf, 0), py, petH); continue; }
         if (it.deco === 'bush') { const im = PR.bush; if (im) { const h = LW * 0.55 * s, w = h * im.width / im.height; ctx.drawImage(im, X(it.side, it.d) - w / 2, y - h, w, h); } continue; }
         if (it.deco === 'finish') { const im = PR.finish; if (im) { const w = LW * 3.6 * s, h = w * im.height / im.width; ctx.drawImage(im, X(0, it.d) - w / 2, y - h, w, h); } else quad(-1.62, 1.62, it.d - 0.3, it.d + 0.3, '#222'); continue; }
-        if (it.ghost) { const r = it.ghost, im = Math.floor(it.rx / 0.9) % 2 ? r.art.back2 : r.art.back1; if (im) { const h = petH * 0.92 * s, w = h * im.width / im.height; ctx.globalAlpha = it.d < 1.5 ? 0.3 : 0.42; ctx.drawImage(im, X(r.lane, it.d) - w / 2, y - h, w, h); ctx.globalAlpha = 1; } continue; }
+        if (it.ghost) { const r = it.ghost, im = Math.floor(it.rx / 0.9) % 2 ? r.art.back2 : r.art.back1; if (im) { const h = petH * 0.92 * s, w = h * im.width / im.height; ctx.globalAlpha = r.p.champ ? 0.8 : it.d < 1.5 ? 0.3 : 0.42; ctx.drawImage(im, X(r.lane, it.d) - w / 2, y - h, w, h); ctx.globalAlpha = 1; } continue; }
         const o = it.o, x = X(o.lane, it.d);
         if (o.k === 'b') { drawPad(o.lane, it.d, S, X, Y, LW); continue; }
         const def = { h: ['hurdle', 0.82, 0], a: ['arch', 1.2, 0], c: ['crates', 0.9, 0], p: ['puddle', 0.95, 0], k: ['carrot', 0.36, 0.55], g: ['gold-carrot', 0.42, 0.55] }[o.k];
@@ -491,7 +657,7 @@ function play(map, players, onEnd) {
         if (o.k === 'h' && o.done && o.x < P.x + 0.7 && it.d < 0) { /* 過了就不再畫翻倒 */ }
         ctx.drawImage(im, x - w / 2, y - h - def[2] * LW * s + bob, w, h);
         // 頭上的小牌子：橘色⬆＝跳、藍色⬇＝蹲、紅色✕＝換道，一眼就知道要做什麼
-        if ('hac'.includes(o.k) && !o.done && it.d < 30 && it.d > 0.5) signAt(o.k, x, y - h - 6 * s, Math.max(11, 26 * s), Math.min(1, (30 - it.d) / 8));
+        if ('hac'.includes(o.k) && teach.includes(o.k) && !o.done && it.d < 30 && it.d > 0.5) signAt(o.k, x, y - h - 6 * s, Math.max(11, 26 * s), Math.min(1, (30 - it.d) / 8));
       }
       // 速度線
       if (P.boost > 0 || slow > 0) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (let i = 0; i < 7; i++) { const a = Math.random() * Math.PI * 2, r0 = Math.min(W, H) * rnd(0.42, 0.6); ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 50), H * 0.55 + Math.sin(a) * (r0 + 50)); ctx.stroke(); } }
@@ -695,28 +861,35 @@ function buildCourse(map) {
   let s = map.seed >>> 0;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const pick = (a) => a[Math.floor(r() * a.length)];
-  const out = [], L = map.len;
+  const out = [], L = map.len, K = map.kinds ?? 'hacpb';
   const all = (k, x) => [-1, 0, 1].forEach((lane) => out.push({ k, x, lane }));
   const carrots = (lane, x0, n) => { for (let i = 0; i < n; i++) out.push({ k: i === n - 1 && r() < 0.25 ? 'g' : 'k', x: x0 + i * 2.2, lane }); };
-  // 前三排是教學：欄架（跳）→ 木箱（換道）→ 拱門（蹲）
-  all('h', 32); carrots(0, 40, 3);
-  out.push({ k: 'c', x: 58, lane: 0 }, { k: 'c', x: 58, lane: 1 }); carrots(-1, 64, 3);
-  all('a', 84); carrots(0, 92, 3);
-  let x = 112;
+  // 開頭先各來一排這關要教的（盃賽的圖：欄架→木箱→拱門）
+  let x = 32;
+  for (const k of (map.intro ?? 'hca')) {
+    if (k === 'h' || k === 'a') { all(k, x); carrots(0, x + 8, 3); }
+    else if (k === 'c') { out.push({ k: 'c', x, lane: 0 }, { k: 'c', x, lane: 1 }); carrots(-1, x + 6, 3); }
+    else if (k === 'p') { out.push({ k: 'p', x, lane: 0 }, { k: 'p', x, lane: 1 }); carrots(-1, x + 6, 3); }
+    x += 26;
+  }
+  // 每一排的樣子（同一排不會同時有「跳」的欄架和「蹲」的拱門）
+  const T = [['h', 0.2, (f, o) => all('h', x)], ['a', 0.18, () => all('a', x)], ['c', 0.22, (f, o) => o.forEach((lane) => out.push({ k: 'c', x, lane }))],
+    ['ch', 0.14, (f, o) => { out.push({ k: 'c', x, lane: o[0] }, { k: 'h', x, lane: o[1] }, { k: 'h', x, lane: f }); }],
+    ['ca', 0.12, (f, o) => { out.push({ k: 'c', x, lane: o[0] }, { k: 'a', x, lane: o[1] }, { k: 'a', x, lane: f }); }],
+    ['hp', 0.14, (f, o) => o.forEach((lane) => out.push({ k: r() < 0.6 ? 'p' : 'h', x, lane }))],
+    ['ha', 0.1, (f, o) => { const k = r() < 0.5 ? 'h' : 'a'; o.forEach((lane) => out.push({ k, x, lane })); }]]
+    .filter(([need]) => [...need].every((c) => K.includes(c)));
+  const sum = T.reduce((a, t) => a + t[1], 0);
   while (x < L - 18) {
     const free = pick([-1, 0, 1]), others = [-1, 0, 1].filter((l) => l !== free);
-    const t = r();
-    // 同一排不會同時有「跳」的欄架和「蹲」的拱門，免得看不出要做什麼
-    if (t < 0.2) all('h', x);
-    else if (t < 0.38) all('a', x);
-    else if (t < 0.6) others.forEach((lane) => out.push({ k: 'c', x, lane }));
-    else if (t < 0.74) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'h', x, lane: others[1] }); out.push({ k: 'h', x, lane: free }); }
-    else if (t < 0.86) { out.push({ k: 'c', x, lane: others[0] }); out.push({ k: 'a', x, lane: others[1] }); out.push({ k: 'a', x, lane: free }); }
-    else others.forEach((lane) => out.push({ k: r() < map.puddles * 1.6 ? 'p' : 'c', x, lane }));
-    if (r() < map.puddles) out.push({ k: 'p', x: x + 10, lane: pick([-1, 0, 1]) });
-    if (r() < 0.7) carrots(free, x + 6, 2 + Math.floor(r() * 3));
-    else if (r() < 0.5) out.push({ k: 'b', x: x + 9, lane: free });
-    x += 21 + r() * 6 - (x / L) * 5;            // 兩排障礙相隔約 2 秒，越後面稍微密一點
+    let u = r() * sum; const t = T.find((tt) => (u -= tt[1]) < 0) ?? T[0];
+    t[2](free, others);
+    if (K.includes('p') && r() < map.puddles) out.push({ k: 'p', x: x + 11, lane: pick([-1, 0, 1]) });
+    if (r() < (map.carrots ?? 0.7)) carrots(free, x + 6, 2 + Math.floor(r() * 3));
+    else if (K.includes('b') && r() < (map.boosts ?? 0.5)) out.push({ k: 'b', x: x + 9, lane: free });
+    x += (map.gap ?? 24) + r() * 5 - (x / L) * 3;
   }
+  // 每關至少一根金胡蘿蔔（三星條件要拿到）
+  if (!out.some((o) => o.k === 'g')) { const c = out.filter((o) => o.k === 'k'); if (c.length) c[Math.floor(c.length / 2)].k = 'g'; }
   return out.sort((a, b) => a.x - b.x);
 }

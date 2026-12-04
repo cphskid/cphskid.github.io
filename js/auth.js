@@ -430,6 +430,10 @@ export const sports = {
   ghosts: (maps) => ccall('park_sports_ghosts', { p_maps: maps, p_n: 4 }),
   rival:  (id, maps) => ccall('park_sports_rival', { p_student: id, p_maps: maps }),   // 排行榜上按「挑戰」
   done:   (cup, runs, pts, medal) => ccall('park_sports_done', { p_cup: cup, p_runs: runs, p_pts: pts, p_medal: medal }),
+  // 遊戲館關卡（supabase/park_sports_levels.sql）
+  lvMe:     (game) => ccall('park_sports_lv_me', { p_game: game }),
+  lvGhosts: (game, level) => ccall('park_sports_lv_ghosts', { p_game: game, p_level: level, p_n: 3 }),
+  lvDone:   (game, level, stars, score, species, stage, name, trace) => ccall('park_sports_lv_done', { p_game: game, p_level: level, p_stars: stars, p_score: score, p_species: species, p_stage: stage, p_name: name, p_trace: trace }),
 };
 
 // ---------- 公共交誼廳＋同伴圈（supabase/park_lounge.sql） ----------
