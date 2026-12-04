@@ -72,6 +72,7 @@ function announce(list, auto = null) {
   const total = list.reduce((n, x) => n + x.amount, 0);
   const where = list.map((x) => x.name ?? '樂園').join('、');
   hooks.toast(`🪙 你在${where}賺了 ${total} 時光幣！${auto?.amount ? `每日任務也自動拿到 ${auto.amount}！` : ''}`);
+  if (auto?.amount) snowAfterDaily();
   boing();
   auth.coins.seen().catch(() => {});
 }
@@ -79,9 +80,21 @@ function boing() {
   chip.classList.add('boing');
   setTimeout(() => chip.classList.remove('boing'), 1200);
 }
+// 每日任務全部做完：雪花 +5、月曆多一次補開機會都在伺服器算（park_snow_sync／park_snow_makeups），
+// 這裡重讀雪花狀態，月曆的「補開」和雪花數字馬上變；有沒開到的格子就提醒一句（2026-12-04 Chuck 回報做完沒看到補開）
+function snowAfterDaily() {
+  if (!snow.on() || !(st?.daily?.tasks ?? []).every((t) => t.claimed)) return;
+  snow.refresh().then((s) => {
+    const a = s?.advent;
+    if (a?.makeups > 0 && a.today > (a.opened?.filter((x) => x.day < a.today).length ?? 0) + 1) {
+      setTimeout(() => hooks.toast(`🎄 每日任務全部完成！雪花 +5，降臨月曆可以補開 ${a.makeups} 格沒開到的`), 2600);
+    }
+  });
+}
 // 每日任務做到了伺服器自動入帳（park_daily_auto）：跳一句「完成了，拿到幾枚」，不用再按「領」
 function autoDone(auto) {
   if (!auto?.amount) return;
+  snowAfterDaily();
   const names = (auto.tasks ?? []).map((t) => `「${String(t).replace(/：.*$/, '')}」`).join('');
   hooks.toast(`✅ 每日任務${names}完成！自動拿到 ${auto.amount} 時光幣`);
   sfx('SE-20');
@@ -165,6 +178,7 @@ function paintWallet(msg = null) {
         st = { ...st, ...r };
         sfx('SE-20');
         paintHud();
+        snowAfterDaily();
         const week = r.daily?.week?.got && !d.week?.got;
         paintWallet(['ok', week ? `領到 ${r.got} 時光幣，這週全勤拿到週獎勵！` : r.got > d.each ? `領到 ${r.got} 時光幣，今天全部完成！` : `領到 ${r.got} 時光幣！`]);
       } catch (err) {
