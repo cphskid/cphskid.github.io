@@ -304,6 +304,19 @@ const TABS = [
   { id: 'event', name: '🎄 聖誕', tip: '聖誕活動 11/25～12/31：可以用時光幣買，也可以用雪花結晶換（麋鹿雪橇、麋鹿角髮箍只能用雪花換）。旅人的聖誕衣服點一下可以先看穿起來的樣子。還沒開賣的可以先看，島的風格去寵物島按「裝扮」試套；買到的會一直留著' },
 ];
 let tab = 'wear';
+// 主角分頁再分一層（Chuck 2026-12-04：帽子衣服全部混在一起不好找）：全部（照位置分段）／套裝（一套一段）／各位置
+const WEAR_KINDS = [
+  { id: 'all', name: '全部' },
+  { id: 'set', name: '套裝' },
+  { id: 'hat', name: '帽子頭飾' },
+  { id: 'mask', name: '臉飾' },
+  { id: 'top', name: '上衣' },
+  { id: 'bottom', name: '褲子和鞋' },
+  { id: 'hand', name: '手持' },
+  { id: 'back', name: '背後' },
+];
+let wearKind = 'all';
+let hideOwned = false;
 let shop = null;
 let refunds = null;  // park_shop_refunds：{ used_today, items:[{source,name,art,price,until,why,cat,ref}] }；舊伺服器沒有就是 null
 const loadRefunds = () => (auth.coins.refunds ? auth.coins.refunds().then((r) => { refunds = r; }, () => { refunds = null; }) : Promise.resolve());
@@ -311,6 +324,16 @@ const loadRefunds = () => (auth.coins.refunds ? auth.coins.refunds().then((r) =>
 let tryOn = {};
 let pick = null;     // 最後點的那件（「試穿整套」看它是哪一套）
 const wearOn = (x) => { tryOn = { ...tryOn, [x.slot]: x.code }; pick = x.code; };
+
+// 換小分類後：衣服已經被往上滑到分類列底下了，就捲回來讓第一件剛好接在分類列下面（沒滑下去就不動）
+function scrollToGrid() {
+  const f = $('.shop .wfilter', layer), g = $('.shop .wfilter ~ .grid', layer);
+  if (!f || !g) return;
+  const delta = g.getBoundingClientRect().top - f.getBoundingClientRect().bottom - 20;
+  if (delta >= 0) return;
+  const el = [$('.shop .body', layer), $('.shop', layer), layer].find((e) => e && e.scrollTop > 0);
+  if (el) el.scrollTop = Math.max(0, el.scrollTop + delta);
+}
 
 export async function openShop(msg = null, startTab = null) {
   if (!st) return;
@@ -325,7 +348,13 @@ function paintShop(msg = null) {
   // 食材攤：資料庫裡跟寵物點心一樣是 cat pet（ref cook-…），畫面另開一個分頁
   const catOf = (x) => (x.cat === 'pet' && String(x.ref ?? x.code).startsWith('cook-') ? 'cook' : x.cat);
   if (tab === 'refund' && !refunds?.items?.length) tab = 'wear';
-  const items = tab === 'refund' ? [] : shop.items.filter((x) => catOf(x) === tab);
+  const tabItems = tab === 'refund' ? [] : shop.items.filter((x) => catOf(x) === tab);
+  // 主角分頁：上面一排小分類，下面照分類分段
+  const wearTab = tab === 'wear' && tabItems.some((x) => x.kind === 'wear');
+  const kinds = wearTab ? WEAR_KINDS.map((k) => ({ ...k, list: tabItems.filter((x) => x.kind === 'wear' && (k.id === 'all' || (k.id === 'set' ? x.set : x.slot === k.id))) })).filter((k) => k.list.length) : [];
+  if (wearTab && !kinds.some((k) => k.id === wearKind)) wearKind = 'all';
+  const shown = (list) => (hideOwned ? list.filter((x) => !x.owned) : list);
+  const items = wearTab ? shown(kinds.find((k) => k.id === wearKind).list) : tabItems;
   const t = TABS.find((x) => x.id === tab);
   const look = traveller.state()?.look ?? null;
   const wearing = Object.values(tryOn).map((c) => shop.items.find((x) => x.kind === 'wear' && x.code === c)).filter(Boolean);
@@ -357,6 +386,24 @@ function paintShop(msg = null) {
         : `<button type="button" class="btn small coin" data-refund="${esc(x.source)}" ${refunds.used_today ? 'disabled' : ''}>退回 ${x.price} 幣</button>`}
     </div>`;
   const refundBody = tab === 'refund' ? `${refunds.used_today ? '<p class="note">今天已經退過 1 次了，明天再來退。</p>' : ''}<div class="grid">${refunds.items.map(rcard).join('')}</div>` : '';
+  // 小分類列：每顆放一件代表衣服的小圖＋件數（不用 emoji）
+  const thumbOf = (k) => (k.id === 'all' || k.id === 'set' ? null : k.list[0]?.art);
+  const filterBar = wearTab ? `<div class="wfilter"><nav class="wkinds" aria-label="主角衣服分類">${kinds.map((k) => `<button type="button" class="wkind${k.id === wearKind ? ' on' : ''}" aria-pressed="${k.id === wearKind}" data-wkind="${k.id}">${thumbOf(k) ? `<img src="${esc(thumbOf(k))}" alt="">` : ''}<span>${k.name}</span><em>${shown(k.list).length}</em></button>`).join('')}<button type="button" class="wown${hideOwned ? ' on' : ''}" aria-pressed="${hideOwned}" data-wown><i></i>只看還沒有的</button></nav></div>` : '';
+  // 全部＝照位置一段一段；套裝＝一套一段（段頭可以直接試穿整套）；單一位置＝不分段
+  const wearGrid = () => {
+    if (wearKind === 'all') return WEAR_KINDS.filter((k) => !['all', 'set'].includes(k.id)).map((k) => { const l = items.filter((x) => x.slot === k.id); return l.length ? `<h3 class="ghead">${k.name}<small>${l.length} 件</small></h3>${l.map(card).join('')}` : ''; }).join('');
+    if (wearKind === 'set') {
+      const sets = [...new Set(items.map((x) => x.set))];
+      return sets.map((sc) => {
+        const all = tabItems.filter((x) => x.kind === 'wear' && x.set === sc);
+        const l = items.filter((x) => x.set === sc);
+        const left = all.filter((x) => !x.owned).reduce((n, x) => n + (x.price ?? 0), 0);
+        const on = all.every((x) => tryOn[x.slot] === x.code);
+        return `<h3 class="ghead set">${esc(all[0].blurb || '套裝')}<small>${all.length} 件${left ? `・還沒買的共 ${left} 幣` : '・整套都有了'}</small>${look ? `<button type="button" class="chipbtn${on ? ' ghosty' : ''}" data-tryset2="${esc(sc)}">${on ? '脫掉這套' : '試穿整套'}</button>` : ''}</h3>${l.map(card).join('')}`;
+      }).join('');
+    }
+    return items.map(card).join('');
+  };
   const empty = tab === 'month' ? '這個月沒有限定商品，下個月再來看看。' : '還沒有東西。';
   // 買完、點衣服重畫時留在原本捲到的地方（回報 #95：每次買完跳回最上面要再往下滑）；換分頁才回最上面
   const keep = layer.querySelector('.shop')?.dataset.cur === tab
@@ -368,15 +415,26 @@ function paintShop(msg = null) {
     <nav class="tabs" role="tablist" aria-label="商品分類">${TABS.filter((x) => (x.id !== 'event' || shop.items.some((i) => i.cat === 'event')) && (x.id !== 'refund' || refunds?.items?.length)).map((x) => `<button type="button" role="tab" class="tab${x.id === tab ? ' on' : ''}" aria-selected="${x.id === tab}" data-tab="${x.id}">${x.name}${['month', 'event'].includes(x.id) && shop.items.some((i) => i.cat === x.id) ? '<i class="new">新</i>' : ''}</button>`).join('')}</nav>
     <p class="lead">${esc(t.tip)}</p>
     ${msg ? `<p class="note ${msg[0]}">${esc(msg[1])}</p>` : ''}
-    <div class="body${doll ? ' with-doll' : ''}">${tab === 'refund' ? refundBody : `${doll}<div class="grid">${items.length ? items.map(card).join('') : `<p class="tip">${empty}</p>`}</div>`}</div>
+    <div class="body${doll ? ' with-doll' : ''}">${tab === 'refund' ? refundBody : `${doll}${wearTab ? filterBar : ''}<div class="grid">${items.length ? (wearTab ? wearGrid() : items.map(card).join('')) : `<p class="tip">${wearTab && hideOwned ? '這一類都買齊了！把「只看還沒有的」關掉就看得到。' : empty}</p>`}</div>`}</div>
     ${doll ? '<div class="row end"><button type="button" class="ghost" data-ward>去換裝間</button></div>' : ''}
   </div>`);
   layer.querySelector('.shop').dataset.cur = tab;   // 不能叫 data-tab：下面會把所有 [data-tab] 當分頁鈕綁 onclick
+  // 手機：試穿旅人黏在最上面，分類列要黏在它下面
+  const tryEl = $('.shop .try', layer), wf = $('.shop .wfilter', layer);
+  if (tryEl && wf) { const fit = () => wf.style.setProperty('--tryh', getComputedStyle(tryEl).position === 'sticky' && wf.offsetTop > tryEl.offsetTop ? `${tryEl.offsetHeight}px` : '0px'); fit(); new ResizeObserver(fit).observe(tryEl); }
   if (keep) keep.forEach(([q, y]) => { const el = q ? layer.querySelector(q) : layer; if (el && y) el.scrollTop = y; });
   layer.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { tab = b.dataset.tab; paintShop(); }; });
   layer.querySelectorAll('[data-look]').forEach((c) => { c.onclick = (e) => { if (e.target.closest('[data-buy],[data-snowbuy]')) return;
     const x = shop.items.find((i) => i.kind === 'wear' && i.code === c.dataset.look);
     if (tryOn[x.slot] === x.code) { const { [x.slot]: _, ...rest } = tryOn; tryOn = rest; } else wearOn(x);
+    paintShop(); }; });
+  layer.querySelectorAll('[data-wkind]').forEach((b) => { b.onclick = () => { wearKind = b.dataset.wkind; paintShop(); scrollToGrid(); }; });
+  const wo = $('[data-wown]', layer);
+  if (wo) wo.onclick = () => { hideOwned = !hideOwned; paintShop(); };
+  layer.querySelectorAll('[data-tryset2]').forEach((b) => { b.onclick = () => {
+    const l = shop.items.filter((x) => x.kind === 'wear' && x.set === b.dataset.tryset2);
+    if (l.every((x) => tryOn[x.slot] === x.code)) { tryOn = Object.fromEntries(Object.entries(tryOn).filter(([k, v]) => !l.some((x) => x.slot === k && x.code === v))); pick = null; }
+    else { for (const x of l) tryOn = { ...tryOn, [x.slot]: x.code }; pick = l[0].code; }
     paintShop(); }; });
   const ts = $('[data-tryset]', layer);
   if (ts) ts.onclick = () => { const l = shop.items.find((x) => x.kind === 'wear' && x.code === pick); for (const x of shop.items) if (x.kind === 'wear' && x.set === l.set) tryOn = { ...tryOn, [x.slot]: x.code }; paintShop(); };
