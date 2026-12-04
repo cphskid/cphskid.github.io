@@ -5,7 +5,7 @@
   const dock = document.getElementById('dock');
   if (!dock) return;
   // 數字小＝比較重要、最後才收（顯示順序還是照 HTML 的順序）
-  const PRIO = { 'guide-btn': 1, 'task-btn': 1, 'pass-btn': 2, 'shop-btn': 3, 'wear-btn': 4, 'pet-btn': 5, 'quiz-btn': 6, 'rank-btn': 7, 'parent-btn': 8 };
+  const PRIO = { 'guide-btn': 1, 'task-btn': 1, 'advent-btn': 2, 'pass-btn': 2, 'shop-btn': 3, 'wear-btn': 4, 'pet-btn': 5, 'quiz-btn': 6, 'rank-btn': 7, 'parent-btn': 8 };
   const btns = [...dock.querySelectorAll(':scope>button')];
 
   const more = document.createElement('button');

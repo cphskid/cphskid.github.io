@@ -63,6 +63,12 @@ const myPet = () => state?.pets?.find((p) => p.active) ?? null;
 const petById = (id) => state?.pets?.find((p) => p.id === id) ?? null;
 // 大地圖雪山島（js/park.js）要知道帶哪隻夥伴去滑雪：照顧中的那隻，沒有就第一隻
 export const skiPet = () => myPet() ?? state?.pets?.[0] ?? null;
+// 大地圖的月曆開到食物／傢俱：寵物島的資料重讀一次，下次進島就看得到（2026-12-04）
+export async function snowGift(g) {
+  if (!state) return;
+  if (g?.kind === 'furn') bought = await (api.furniture ?? auth.coins.furniture)().catch(() => bought);
+  if (g?.kind === 'pet') { try { state = await api.me(); } catch { /* 下次再讀 */ } }
+}
 const speciesName = (code) => state?.species?.find((s) => s.code === code)?.name ?? '';
 const item = (code) => state?.items?.find((i) => i.code === code);
 // 圖：img/pet/<種類>/<階段>-<動作>.webp（PT 系列動作表切出來的）
