@@ -246,7 +246,7 @@ $$;
 -- 哪些入帳算冒險值：寵物島照顧夥伴（care:）、食材攤收購（sell:）只進錢包，不算（2026-11-25）
 create or replace function public.park_coin_counts(p_source text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$
-  select p_source !~ '^(care|sell|refund):';   -- refund：商店退貨退回來的錢（2026-12-02）
+  select p_source !~ '^(care|sell|refund|snow-convert):';   -- refund：商店退貨退回來的錢（2026-12-02）；snow-convert：聖誕活動結束雪花換幣（2026-12-04）
 $$;
 
 -- 本週冒險值：這週新賺到的（花掉的不扣）
