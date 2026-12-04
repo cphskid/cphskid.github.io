@@ -836,9 +836,21 @@ function paintSnow() {
   // 大樹小島（位置在 data/park.json map.xtree_isle）＋木牌下的點燈進度條；「去看大樹」把鏡頭移過去
   snow.paintTreeIsle(islesLayer, park.map.xtree_isle, { canClick: () => !dragged });
   snow.paintTreeBar($('#hud .sign'), { onLook: lookTree });
+  paintAdventBtn();
   const msg = snow.freshText();
   if (msg && msg !== snowShown && !select.hidden) { snowShown = msg; say('cheer', msg); snd.sfx('SE-19'); }
 }
+// 降臨月曆：原本只在寵物島右邊，2026-12-04 Chuck 要大地圖也看得到 → 功能列加一顆（學生、活動期間才有；今天那格還沒開就亮紅點）
+const adventBtn = $('#advent-btn');
+function paintAdventBtn() {
+  const want = snow.on() && account.current().kind === 'student' && !!snow.state()?.advent;
+  adventBtn.hidden = !want;
+  adventBtn.querySelector('.dot').hidden = !(want && snow.canOpenToday());
+}
+adventBtn.addEventListener('click', () => {
+  snd.sfx('SE-03');
+  snow.openAdvent({ onGift: (g) => pet.snowGift(g) });
+});
 // ---------- 全站聖誕煙火（js/fireworks.js；12/24～1/6，日期在 park_snow_cfg）----------
 // 每天第一次進大地圖放開場秀、天空隨機放（17:00～24:00 變密）、點空白的天空或海面自己放一發；有視窗開著就不放
 const FW = window.ParkFireworks;

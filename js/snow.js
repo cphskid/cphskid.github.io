@@ -68,7 +68,7 @@ export function petButtons() {
   </div>`;
 }
 const opened = () => new Set((st?.advent?.opened ?? []).map((x) => x.day));
-const canOpenToday = () => st?.advent?.today > 0 && !opened().has(st.advent.today);
+export const canOpenToday = () => st?.advent?.today > 0 && !opened().has(st.advent.today);
 
 // 今天的雪花：從哪裡拿、拿了幾片（照「進到環境不要不知所措」，每個窗都看得到怎麼賺）
 export function todayHtml() {
