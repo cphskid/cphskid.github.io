@@ -398,7 +398,8 @@ declare v boolean := false; v_from timestamptz := p_day::timestamp at time zone 
 begin
   if p_task = 'pet' then
     select exists (select 1 from public.park_pets p where p.student_id = p_student
-                      and (p.ate_at >= v_from and p.ate_at < v_to or p.patted_at >= v_from and p.patted_at < v_to)) into v;
+                      and (p.ate_at >= v_from and p.ate_at < v_to or p.fed_any_at >= v_from and p.fed_any_at < v_to
+                           or p.patted_at >= v_from and p.patted_at < v_to)) into v;
   elsif p_task = 'wish' then
     select exists (select 1 from public.park_pets p where p.student_id = p_student
                       and p.played_at >= v_from and p.played_at < v_to) into v;

@@ -227,6 +227,22 @@ insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rar
 on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
   sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 
+-- 大樹第 3 層送聖誕樹傢俱，但小朋友之前已經自己買了：用時光幣買的退時光幣（'refund:' 不算冒險值），
+-- 用雪花買的把那筆購買拿掉（雪花回到口袋，不算進大樹總數）。重跑不會重複退。
+create or replace function public.park_snow_tree_refund_dup(p_student uuid)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  insert into public.park_coin_ledger (student_id, source, amount, note, seen)
+  select l.student_id, 'refund:' || l.source, -l.amount, '大聖誕樹送你聖誕樹傢俱，之前買的時光幣退給你', true
+    from public.park_coin_ledger l
+   where l.student_id = p_student and l.source like 'buy:furn-xm-tree:%' and l.amount < 0
+     and not exists (select 1 from public.park_coin_ledger r where r.student_id = p_student and r.source = 'refund:' || l.source)
+  on conflict (student_id, source) do nothing;
+  delete from public.park_snow_ledger where student_id = p_student and source = 'buy:furn-xm-tree' and amount < 0;
+end;
+$$;
+revoke all on function public.park_snow_tree_refund_dup(uuid) from public, anon, authenticated;
+
 create or replace function public.park_snow_tree_grant(p_student uuid)
 returns int[] language plpgsql security definer set search_path = public, pg_temp as $$
 declare c public.park_snow_cfg; v_total int; v_new int[] := '{}'; k int;
@@ -240,7 +256,13 @@ begin
     insert into public.park_snow_tree_got (student_id, tier) values (p_student, k);
     if k = 1 then insert into public.park_student_rewards (student_id, reward) values (p_student, 'snowflake') on conflict do nothing;
     elsif k = 2 then insert into public.park_student_furniture (student_id, item) values (p_student, 'acc-santa') on conflict do nothing;
-    elsif k = 3 then insert into public.park_student_furniture (student_id, item) values (p_student, 'xm-tree') on conflict do nothing;
+    elsif k = 3 then
+      -- 已經自己買過聖誕樹傢俱：把買的錢退回（2026-12-06 問題回報 #123：點到第 3 層等於什麼都沒拿到）
+      if exists (select 1 from public.park_student_furniture where student_id = p_student and item = 'xm-tree') then
+        perform public.park_snow_tree_refund_dup(p_student);
+      else
+        insert into public.park_student_furniture (student_id, item) values (p_student, 'xm-tree') on conflict do nothing;
+      end if;
     elsif k = 4 then
       insert into public.park_student_furniture (student_id, item) values (p_student, 'words-xmas'), (p_student, 'acc-star') on conflict do nothing;
       insert into public.park_student_stamps (student_id, facility, stamp) values (p_student, 'events', 'xtree26-keeper') on conflict do nothing;
@@ -251,6 +273,12 @@ begin
   return v_new;
 end;
 $$;
+
+-- #123 補退：第 3 層拿到時已經自己買過聖誕樹傢俱的人（重跑不會重複）
+select public.park_snow_tree_refund_dup(g.student_id)
+  from public.park_snow_tree_got g
+  join public.park_student_furniture f on f.student_id = g.student_id and f.item = 'xm-tree' and f.got_at < g.got_at - interval '1 second'
+ where g.tier = 3;
 
 -- 已經拿到第 4 層的人補發勳章和星星頭飾（重跑不會重複）
 insert into public.park_student_furniture (student_id, item) select student_id, 'acc-star' from public.park_snow_tree_got where tier = 4 on conflict do nothing;

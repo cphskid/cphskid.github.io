@@ -64,6 +64,9 @@ alter table public.park_pets add column if not exists played_at timestamptz;
 alter table public.park_pets add column if not exists play_day date;
 alter table public.park_pets add column if not exists play_n   int not null default 0;
 alter table public.park_pets add column if not exists ate_at   timestamptz;
+-- 上次餵（任何食物：時光飼料、水果、魚、烤點心都算）；每日任務「照顧寵物」看它
+-- 2026-12-06 問題回報 #124：只有時光飼料會記 ate_at，餵水果/魚/點心不算，孩子只能摸摸才過關
+alter table public.park_pets add column if not exists fed_any_at timestamptz;
 -- 在休息屋（2026-11-06 Chuck：夥伴多了島上管不動，要有休息屋的概念；不限隻數，照顧中的不能進去）
 alter table public.park_pets add column if not exists resting  boolean not null default false;
 -- 怎麼來的：adopt 自己領養（佔領養名額）／egg 蛋孵出來的（過關的蛋、爸媽的神秘蛋，不佔名額）
@@ -734,7 +737,7 @@ begin
   update public.park_pets
      set fed_at = least(now(), greatest(fed_at, now() - interval '1 day')
                                + case when v_i.kind = 'food' then interval '6 hours' else interval '10 hours' end),
-         ate_at = case when v_i.kind = 'food' then now() else ate_at end, xp = xp + v_i.xp,
+         ate_at = case when v_i.kind = 'food' then now() else ate_at end, fed_any_at = now(), xp = xp + v_i.xp,
          sulky = (v_mood = 'angry'),       -- 餓到生氣：吃飽了還在鬧脾氣
          buff = coalesce(v_i.buff, buff),  -- 烤好的點心：2 小時的能力（裝飾 3、豪華 4）
          buff_until = case when v_i.buff is not null then now() + make_interval(hours => v_i.buff_hours) else buff_until end

@@ -122,7 +122,7 @@ begin
     select exists (select 1 from public.park_coin_ledger l where l.student_id = p_student and l.amount < 0) into v;
   elsif p_code = 'pet' then
     select exists (select 1 from public.park_pets p where p.student_id = p_student
-                      and (p.ate_at is not null or p.patted_at is not null)) into v;
+                      and (p.ate_at is not null or p.fed_any_at is not null or p.patted_at is not null)) into v;
   elsif p_code = 'wish' then
     select exists (select 1 from public.park_pets p where p.student_id = p_student and p.played_at is not null) into v;
   elsif p_code = 'forest' then
