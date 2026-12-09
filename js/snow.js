@@ -136,7 +136,13 @@ export function openAdvent({ onGift } = {}) {
           sfx('SE-20');
           const g = giftOf(+b.dataset.day, !!r.gift?.bonus);
           const more = GIFTS[+b.dataset.day - 1][0] === 'snow' && !r.gift?.bonus ? '今天去島上冒險玩一關，這格的雪花還會再送一次！' : '';
-          paint(['ok', `打開第 ${b.dataset.day} 格：${g.text}！${more}${GIFTS[+b.dataset.day - 1][0] === 'furn' ? '已經放進寵物島的傢俱裡了。' : GIFTS[+b.dataset.day - 1][0] === 'pet' ? '放進寵物的背包了。' : ''}`]);
+          // 送的傢俱之前已經自己買過（#130 #131）：說清楚退了多少
+          const dup = r.gift?.dup;
+          const back = dup ? [dup.coins ? `${dup.coins} 時光幣` : '', dup.snow ? `${dup.snow} 片雪花` : ''].filter(Boolean).join('和') : '';
+          const where = GIFTS[+b.dataset.day - 1][0] === 'furn'
+            ? (dup ? `你之前已經買過了，${back ? `買的 ${back}退還給你囉！` : '這次就當作多一份祝福。'}` : '已經放進寵物島的傢俱裡了。')
+            : GIFTS[+b.dataset.day - 1][0] === 'pet' ? '放進寵物的背包了。' : '';
+          paint(['ok', `打開第 ${b.dataset.day} 格：${g.text}！${more}${where}`]);
           veil.querySelectorAll('.door')[+b.dataset.day - 1]?.classList.add('pop');
           onGift?.(r.gift);
         } catch (err) { paint(['bad', err.message]); }
@@ -151,7 +157,7 @@ export const TIERS = [
   ['雪花頭像框', 'img/xmas/snow.webp'],
   ['寵物聖誕帽', 'img/xmas/hat.webp'],
   ['聖誕樹傢俱', 'img/pet/furniture/xm-tree.webp'],
-  ['島名聖誕字＋守護者勳章＋發光星星頭飾', 'img/stamp/event-xtree26-keeper.webp'],
+  ['島名聖誕字＋守護者勳章＋發光星星頭飾（12/24 起才能戴）', 'img/stamp/event-xtree26-keeper.webp'],
   ['點燈小幫手框＋全站煙火', 'img/xmas/tree.webp'],
 ];
 const tree = () => st?.tree ?? null;
@@ -189,9 +195,9 @@ function gearHtml(got) {
   const star = got.has(4) ? (canStar() ? '' : ' disabled') : null;
   const from = tree()?.star?.from;
   const md = from ? `${Number(String(from).slice(5, 7))}/${Number(String(from).slice(8, 10))}` : '12/24';
-  const opt = (v, label, extra = '') => `<label><input type="radio" name="snow-head" value="${v}" data-snow-head${g === v ? ' checked' : ''}${extra}> ${label}</label>`;
-  return `<div class="xhat"><span>寵物島的夥伴頭上戴：</span>${opt('hat', '聖誕帽')}${star !== null ? opt('star', '發光星星', star) : ''}${opt('none', '不戴')}
-    ${star ? `<small>發光星星頭飾 ${md} 起可以戴</small>` : ''}</div>`;
+  const opt = (v, label, extra = '') => `<label${extra ? ' class="locked"' : ''}><input type="radio" name="snow-head" value="${v}" data-snow-head${g === v ? ' checked' : ''}${extra}> ${label}</label>`;
+  // 還不能戴的星星：日期直接寫在選項旁邊、醒目一點（#136 Pikmin：提醒放在顯眼的地方）
+  return `<div class="xhat"><span>寵物島的夥伴頭上戴：</span>${opt('hat', '聖誕帽')}${star !== null ? opt('star', star ? `發光星星 <b class="xhat-lock">🔒 ${md} 才能戴</b>` : '發光星星', star) : ''}${opt('none', '不戴')}</div>`;
 }
 
 // 地圖上村莊島的那棵樹（亮的部分從下往上長）

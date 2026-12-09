@@ -227,6 +227,30 @@ insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rar
 on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
   sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 
+-- 活動送的傢俱（大樹第 3 層、降臨月曆第 8/16/25 格）小朋友之前已經自己買了：用時光幣買的退時光幣（'refund:' 不算冒險值），
+-- 用雪花買的把那筆購買拿掉（雪花回到口袋，不算進大樹總數）。重跑不會重複退。回傳 {coins, snow} 退了多少。
+create or replace function public.park_snow_furn_refund_dup(p_student uuid, p_ref text, p_from text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_name text; v_coins int; v_snow int;
+begin
+  select coalesce(max(name), p_ref) into v_name from public.park_shop_items where cat = 'furn' and ref = p_ref;
+  with ins as (
+    insert into public.park_coin_ledger (student_id, source, amount, note, seen)
+    select l.student_id, 'refund:' || l.source, -l.amount, p_from || '「' || v_name || '」，之前買的時光幣退給你', true
+      from public.park_coin_ledger l
+     where l.student_id = p_student and l.source like 'buy:furn-' || p_ref || ':%' and l.amount < 0
+       and not exists (select 1 from public.park_coin_ledger r where r.student_id = p_student and r.source = 'refund:' || l.source)
+    on conflict (student_id, source) do nothing
+    returning amount)
+  select coalesce(sum(amount), 0) into v_coins from ins;
+  with del as (
+    delete from public.park_snow_ledger where student_id = p_student and source = 'buy:furn-' || p_ref and amount < 0 returning amount)
+  select coalesce(-sum(amount), 0) into v_snow from del;
+  return jsonb_build_object('coins', v_coins, 'snow', v_snow);
+end;
+$$;
+revoke all on function public.park_snow_furn_refund_dup(uuid, text, text) from public, anon, authenticated;
+
 -- 大樹第 3 層送聖誕樹傢俱，但小朋友之前已經自己買了：用時光幣買的退時光幣（'refund:' 不算冒險值），
 -- 用雪花買的把那筆購買拿掉（雪花回到口袋，不算進大樹總數）。重跑不會重複退。
 create or replace function public.park_snow_tree_refund_dup(p_student uuid)
@@ -279,6 +303,13 @@ select public.park_snow_tree_refund_dup(g.student_id)
   from public.park_snow_tree_got g
   join public.park_student_furniture f on f.student_id = g.student_id and f.item = 'xm-tree' and f.got_at < g.got_at - interval '1 second'
  where g.tier = 3;
+
+-- #130 #131 補退：開降臨月曆送傢俱那格時已經自己買過那件傢俱的人（重跑不會重複）
+select public.park_snow_furn_refund_dup(a.student_id, public.park_snow_gift(a.day) ->> 'ref', '降臨月曆送你')
+  from public.park_snow_advent a
+  join public.park_student_furniture f on f.student_id = a.student_id and f.item = public.park_snow_gift(a.day) ->> 'ref'
+                                        and f.got_at < a.opened_at - interval '1 second'
+ where public.park_snow_gift(a.day) ->> 'kind' = 'furn';
 
 -- 已經拿到第 4 層的人補發勳章和星星頭飾（重跑不會重複）
 insert into public.park_student_furniture (student_id, item) select student_id, 'acc-star' from public.park_snow_tree_got where tier = 4 on conflict do nothing;
@@ -398,6 +429,9 @@ begin
   elsif g ->> 'kind' = 'pet' then
     insert into public.park_pet_inventory as v (student_id, item, qty) values (v_me, g ->> 'ref', (g ->> 'n')::int)
     on conflict (student_id, item) do update set qty = v.qty + excluded.qty;
+  elsif exists (select 1 from public.park_student_furniture where student_id = v_me and item = g ->> 'ref') then
+    -- 已經自己買過這件傢俱：把買的錢退回（2026-12-09 問題回報 #130 #131：開到拐杖糖路燈等於什麼都沒拿到）
+    g := g || jsonb_build_object('dup', public.park_snow_furn_refund_dup(v_me, g ->> 'ref', '降臨月曆送你'));
   else
     insert into public.park_student_furniture (student_id, item) values (v_me, g ->> 'ref') on conflict do nothing;
   end if;
