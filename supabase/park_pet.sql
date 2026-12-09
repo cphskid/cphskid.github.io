@@ -192,9 +192,9 @@ insert into public.park_pet_species (code, name, series, starter, sort, egg_src,
   ('magpie',         '臺灣藍鵲', 'taiwan',  false, 12, 'stamp:island_pioneer:ch3', '島嶼開拓者「大航海時代」過關', '去別人的島玩，每天會叼一份小禮物回來', true),
   ('deer',           '梅花鹿',   'taiwan',  false, 13, 'stamp:island_pioneer:ch4', '島嶼開拓者「東寧屯田」過關',   '跳得特別高，運動會跳躍項目有加分', false),
   ('pangolin',       '穿山甲',   'taiwan',  false, 14, 'stamp:island_pioneer:ch7', '島嶼開拓者「縱貫與大圳」過關', '每天在島上挖到一樣小東西', true),
-  ('leopard-cat',    '石虎',     'taiwan',  false, 15, 'stamp:island_pioneer:end', '島嶼開拓者最後一章「今天的島嶼」過關', '晚上釣魚會釣到夜行魚', true),
+  ('leopard-cat',    '石虎',     'taiwan',  false, 15, 'stamp:island_pioneer:end', '島嶼開拓者最後一章「今天的島嶼」過關', '晚上（傍晚 6 點到早上 6 點）釣魚，有機會釣到會發光的夜光魚', true),
   ('dragon',         '小火龍',   'fantasy', false, 21, 'stamp:guardian:ch1',       '守護異世界「草地城堡」全破',   '烤點心時「剛剛好」的範圍比較大', true),
-  ('unicorn',        '小獨角獸', 'fantasy', false, 22, 'stamp:guardian:a-boss-slayer', '守護異世界第一次打倒魔王', '每天讓一棵果樹一下子長大一階', true),
+  ('unicorn',        '小獨角獸', 'fantasy', false, 22, 'stamp:guardian:a-boss-slayer', '守護異世界打贏 3 個魔王關（像第 5、10、14 關；魔王團戰不算）', '每天讓一棵果樹一下子長大一階', true),
   ('leaf-butterfly', '枯葉蝶',   'forest',  false, 31, 'animal:forest',            '時光動物祕境「森林」過關',     '會假裝成島上的一片葉子，同學來你的島找到牠，兩個人都有獎勵', true),
   ('ant-princess',   '小蟻公主', 'forest',  false, 32, 'animal:nest',              '時光動物祕境「螞蟻地下城」過關', '果子熟了會自動幫你收成', true)
 on conflict (code) do update
