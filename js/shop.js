@@ -340,8 +340,11 @@ function paintShop(msg = null) {
   const doll = items.some((x) => x.kind === 'wear') && look ? `<div class="try">${traveller.dollHtml({ ...look, ...tryOn }, 'big')}
       <div class="tryinfo"><small>${wearing.length ? `試穿中：${wearing.map((x) => esc(x.name)).join('、')}${unpaid ? `（還沒買的共 ${unpaid} 幣）` : ''}` : '點衣服就能試穿，可以一次穿好幾件，再點一次脫掉'}</small>
       ${setAll || wearing.length ? `<span class="trybtns">${setAll ? `<button type="button" class="chipbtn" data-tryset>試穿整套「${esc(last.blurb || '這套')}」</button>` : ''}${wearing.length ? '<button type="button" class="chipbtn ghosty" data-tryoff>全部脫掉</button>' : ''}</span>` : ''}</div></div>` : '';
+  // 長得很像的兩種雪地風格（#139：買了雪夜木屋，以為聖誕分頁的雪花聖誕村是同一個還能再買）：說清楚是不同的
+  const LOOKALIKE = { 'theme-snow': '（跟聖誕分頁的「雪花聖誕村」是不同的風格）', 'theme-xmas': '（跟「雪夜木屋」是不同的風格，這個有聖誕樹和拐杖糖）' };
   const card = (x) => {
     const own = x.owned && x.kind !== 'pet';
+    if (LOOKALIKE[x.code] && !String(x.blurb).includes('不同')) x = { ...x, blurb: `${x.blurb ?? ''}${LOOKALIKE[x.code]}` };
     const art = x.kind === 'frame' ? passport.avatarHtml(look ?? undefined, x.ref, 'art')
       : `<img class="art" src="${esc(x.art)}" alt="" loading="lazy">`;
     return `<div class="sitem${own ? ' own' : ''}${x.kind === 'wear' && tryOn[x.slot] === x.code ? ' on' : ''}" ${x.kind === 'wear' ? `data-look="${esc(x.code)}"` : ''}>

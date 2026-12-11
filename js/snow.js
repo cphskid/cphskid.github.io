@@ -112,13 +112,14 @@ export function openAdvent({ onGift } = {}) {
       const d = i + 1;
       if (op.has(d)) { const g = giftOf(d, op.get(d).bonus); return `<div class="door open" title="${esc(g.text)}"><i class="leaf"></i><img src="${g.img}" alt=""><small>${esc(g.text)}</small></div>`; }
       if (d === a.today) return `<button type="button" class="door today" data-day="${d}" ${face(d)}><b>${d}</b><small>今天！</small></button>`;
-      if (d < a.today) return `<button type="button" class="door miss" data-day="${d}" ${face(d)}${a.makeups > 0 ? '' : ' disabled'}><b>${d}</b><small>${a.makeups > 0 ? '補開' : '沒開到'}</small></button>`;
+      // 沒有補開機會也能點：點了告訴孩子怎麼拿補開機會（#137：以為做完一項就算「做完每日任務」）
+      if (d < a.today) return `<button type="button" class="door miss${a.makeups > 0 ? '' : ' nomake'}" data-day="${d}" ${face(d)}><b>${d}</b><small>${a.makeups > 0 ? '補開' : '沒開到'}</small></button>`;
       return `<div class="door later" ${face(d)}><b>${d}</b></div>`;
     }).join('');
     veil.innerHTML = `<div class="snow-box advent" role="dialog" aria-modal="true" aria-label="降臨月曆">
       <button class="x" data-close aria-label="關閉"></button>
       <div class="head"><img src="img/xmas/advent.webp" alt=""><div><h2>降臨月曆</h2>
-        <p>12/1～12/25 每天開一格小禮物；第 25 格是麋鹿雪橇。沒開到的那天，完成當天的每日任務就能補開一格（現在可以補開 <b>${a.makeups}</b> 格）。<br>當天有去島上冒險玩關卡，那天開到的雪花加倍！${a.learn_today ? '（今天已經玩過，加倍 ✓）' : ''}</p></div>
+        <p>12/1～12/25 每天開一格小禮物；第 25 格是麋鹿雪橇。沒開到的那天，每日任務<b>每一項都做完、領完獎勵</b>，就能補開一格（現在可以補開 <b>${a.makeups}</b> 格）。<br>當天有去島上冒險玩關卡，那天開到的雪花加倍！${a.learn_today ? '（今天已經玩過，加倍 ✓）' : ''}</p></div>
         <span class="snow-bal">${SNOW}<b>${st.balance}</b></span></div>
       ${a.today === 0 ? '<p class="note">月曆 12/1 才開始，先去滑雪收集雪花吧！</p>' : ''}
       ${msg ? `<p class="note ${msg[0]}">${esc(msg[1])}</p>` : ''}
@@ -129,6 +130,12 @@ export function openAdvent({ onGift } = {}) {
     veil.onclick = (e) => { if (e.target === veil) close(); };
     veil.querySelectorAll('[data-day]').forEach((b) => {
       b.onclick = async () => {
+        if (b.classList.contains('nomake')) {
+          const done = (st.today?.daily ?? 0) >= (st.caps?.daily ?? 1);
+          paint(['bad', done ? `今天的補開機會已經用掉了。明天再把每日任務每一項都做完、領完獎勵，就能補開第 ${b.dataset.day} 格！`
+            : `還不能補開第 ${b.dataset.day} 格：今天的每日任務要「每一項」都做完、按領取，才會多一次補開機會喔！`]);
+          return;
+        }
         b.disabled = true;
         try {
           const r = await auth.snow.advent(+b.dataset.day);
