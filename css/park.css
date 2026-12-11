@@ -2180,7 +2180,7 @@ aside.care .buff small{display:block;font-weight:700;color:#8a6a4a;font-size:12p
 .advent .door small{position:absolute;left:0;right:0;bottom:3px;font-size:11px;font-weight:900;line-height:1.1;text-align:center;color:#fff;text-shadow:0 1px 2px #5a2f12,0 0 4px #5a2f12}
 .advent .door.today{cursor:pointer;box-shadow:0 0 0 3px #fff3b0,0 0 18px 6px rgba(255,214,90,.95),0 3px 0 #8a4f25;animation:snow-glow 1.4s ease-in-out infinite}
 .advent .door.today b{background:#e8473c}
-.advent .door.miss{cursor:pointer;filter:saturate(.8)}.advent .door.miss[disabled]{filter:grayscale(.6) brightness(.85);cursor:default}
+.advent .door.miss{cursor:pointer;filter:saturate(.8)}.advent .door.miss[disabled],.advent .door.miss.nomake{filter:grayscale(.6) brightness(.85)}.advent .door.miss[disabled]{cursor:default}
 .advent .door.later{filter:brightness(.92)}
 .advent .door.open{background:radial-gradient(circle at 50% 40%,#5a3418,#2e1a0c 75%);box-shadow:inset 0 4px 8px rgba(0,0,0,.6),0 3px 0 #8a4f25;align-items:center;justify-content:center;overflow:visible}
 .advent .door.open img{width:62%;height:62%;object-fit:contain;filter:drop-shadow(0 0 6px rgba(255,220,140,.7))}
