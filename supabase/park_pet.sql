@@ -196,7 +196,13 @@ insert into public.park_pet_species (code, name, series, starter, sort, egg_src,
   ('dragon',         '小火龍',   'fantasy', false, 21, 'stamp:guardian:ch1',       '守護異世界「草地城堡」全破',   '烤點心時「剛剛好」的範圍比較大', true),
   ('unicorn',        '小獨角獸', 'fantasy', false, 22, 'stamp:guardian:a-boss-slayer', '守護異世界打贏 3 個魔王關（像第 5、10、14 關；魔王團戰不算）', '每天讓一棵果樹一下子長大一階', true),
   ('leaf-butterfly', '枯葉蝶',   'forest',  false, 31, 'animal:forest',            '時光動物祕境「森林」過關',     '會假裝成島上的一片葉子，同學來你的島找到牠，兩個人都有獎勵', true),
-  ('ant-princess',   '小蟻公主', 'forest',  false, 32, 'animal:nest',              '時光動物祕境「螞蟻地下城」過關', '果子熟了會自動幫你收成', true)
+  ('ant-princess',   '小蟻公主', 'forest',  false, 32, 'animal:nest',              '時光動物祕境「螞蟻地下城」過關', '果子熟了會自動幫你收成', true),
+  -- 2026-12-14 #145 Pikmin 許願多五種：現在篇四個地點＋祕境島星空航行各一顆蛋
+  ('otter',          '歐亞水獺', 'taiwan',  false, 16, 'stamp:island_pioneer:v-village', '島嶼開拓者現在篇「漁村」經營到兩顆星', '游泳高手：每次去釣魚，第一條就從胖胖魚開始', true),
+  ('sea-turtle',     '綠蠵龜',   'taiwan',  false, 17, 'stamp:island_pioneer:v-isles',   '島嶼開拓者現在篇「離島巡航」蓋到第一個郵戳', '每天從海邊帶回一份漂流小禮物', true),
+  ('macaque',        '臺灣獼猴', 'taiwan',  false, 18, 'stamp:island_pioneer:v-town',    '島嶼開拓者現在篇「規則小鎮」破完一整區的案子', '爬樹高手：收成果樹時多摘一顆果子', true),
+  ('flying-squirrel','白面鼯鼠', 'taiwan',  false, 19, 'stamp:island_pioneer:v-sky',     '島嶼開拓者現在篇「天空港」過第一關', '會滑翔：雪橇峰空中可以多跳一次', true),
+  ('owl',            '領角鴞',   'forest',  false, 33, 'animal:stars',             '時光動物祕境「星空航行」過關',   '晚上（傍晚 6 點後）打開寵物島，會叼來一份點心', true)
 on conflict (code) do update
   set name = excluded.name, series = excluded.series, starter = excluded.starter, sort = excluded.sort,
       egg_src = excluded.egg_src, egg_hint = excluded.egg_hint, skill = excluded.skill, skill_on = excluded.skill_on;
@@ -415,6 +421,23 @@ begin
     insert into public.park_pet_grants (student_id, source, key, item, qty)
     select p_student, 'dig', v_day, i.code, 1
       from public.park_pet_items i where i.code in ('apple', 'carrot', 'seeds', 'biscuit', 'fish')
+     order by random() limit 1
+    on conflict do nothing;
+  end if;
+  -- 綠蠵龜的本事：每天從海邊帶回一份漂流小禮物（2026-12-14）
+  if exists (select 1 from public.park_pets p where p.student_id = p_student and p.species = 'sea-turtle') then
+    insert into public.park_pet_grants (student_id, source, key, item, qty)
+    select p_student, 'drift', v_day, i.code, 1
+      from public.park_pet_items i where i.code in ('fish', 'seeds', 'biscuit', 'fish-s', 'fish-m')
+     order by random() limit 1
+    on conflict do nothing;
+  end if;
+  -- 領角鴞的本事：晚上（18 點後）打開寵物島，叼來一份點心，一天一次
+  if extract(hour from now() at time zone 'Asia/Taipei') >= 18
+     and exists (select 1 from public.park_pets p where p.student_id = p_student and p.species = 'owl') then
+    insert into public.park_pet_grants (student_id, source, key, item, qty)
+    select p_student, 'owl', v_day, i.code, 1
+      from public.park_pet_items i where i.code in ('apple', 'carrot', 'biscuit', 'fish')
      order by random() limit 1
     on conflict do nothing;
   end if;
@@ -889,12 +912,13 @@ begin
 end;
 $$;
 
--- 收成：熟了（grow 3）才能收；3 顆果子，有黑熊多 1 顆，有黃金鼠多撿 1 份葵花子
+-- 收成：熟了（grow 3）才能收；3 顆果子，有黑熊多 1 顆、有臺灣獼猴再多 1 顆，有黃金鼠多撿 1 份葵花子
 create or replace function public.park_pet_reap(p_student uuid, p_tree text)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_n int := 3; v_seed int := 0;
 begin
   if exists (select 1 from public.park_pets p where p.student_id = p_student and p.species = 'bear') then v_n := v_n + 1; end if;
+  if exists (select 1 from public.park_pets p where p.student_id = p_student and p.species = 'macaque') then v_n := v_n + 1; end if;
   if exists (select 1 from public.park_pets p where p.student_id = p_student and p.species = 'hamster') then v_seed := 1; end if;
   update public.park_pet_trees set grow = 0, harvests = harvests + 1 where student_id = p_student and tree = p_tree and grow = 3;
   if not found then raise exception '還沒結果喔，再澆幾天水'; end if;

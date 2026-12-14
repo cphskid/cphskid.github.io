@@ -85,12 +85,14 @@ function got(html, ms = 1600) {
 export function openFish(c) {
   ctx = c;
   const kitten = ctx.has('kitten');
+  let otter = ctx.has('otter');   // 歐亞水獺：每次來釣魚，第一條就從中魚開始（2026-12-14）
   frame('pg-fish', '池塘釣魚', `
     <div class="pf-stage"><img class="bg" src="img/pet/game/pond.webp" alt="">
       <div class="pf-bob"><img src="img/pet/game/bobber.webp" alt=""><i class="ring"></i><b class="bang" hidden>！</b></div>
       <div class="pf-meter" hidden><i class="zone"></i><i class="nail"></i></div>
       <p class="pf-streak"></p>
       ${kitten ? '<p class="pf-buff">🐱 小貓加成：成功區間放大 30%</p>' : ''}
+      ${otter ? '<p class="pf-buff otter">🦦 歐亞水獺加成：第一條就從胖胖魚開始</p>' : ''}
       <div class="pf-bait"></div>
       <div class="pg-got" hidden></div>
     </div>
@@ -105,7 +107,7 @@ export function openFish(c) {
   const zoneFor = (n) => Math.max(.1, .22 * (1 - .12 * Math.min(n, 5))) * BOOST;
   const speedFor = (n) => Math.max(950, 1500 - 110 * Math.min(n, 5));
   // 魚餌：接下來 5 條至少從中魚算（綠色區大小還是照真的連續條數）
-  const size = () => { const s = baitLeft() > 0 ? Math.max(streak, 2) : streak; return s >= 4 ? 3 : s >= 2 ? 2 : 1; };
+  const size = () => { const s = baitLeft() > 0 || otter ? Math.max(streak, 2) : streak; return s >= 4 ? 3 : s >= 2 ? 2 : 1; };
   const paintBait = () => {
     const box = $('.pf-bait', pop), n = baitLeft(), have = inv()['cook-bait'] ?? 0;
     if (n > 0) box.innerHTML = `<p class="pf-chip"><img src="${img('cook-bait')}" alt="">魚餌還管 ${n} 條：從中魚開始</p>`;
@@ -190,6 +192,7 @@ export function openFish(c) {
     if (me !== alive) return;
     ctx.refresh(r);
     if (baitLeft() > 0) setBait(baitLeft() - 1);
+    if (otter) { otter = false; $('.pf-buff.otter', pop)?.remove(); }
     paintStreak();
     paintBait();
     bob.className = 'pf-bob';

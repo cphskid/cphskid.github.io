@@ -18,7 +18,7 @@ const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SPRITES = ['deer', 'bear', 'ball', 'rock', 'gift', 'house', 'pine', 'wave', 'sled', 'eagle'];
 const ABILITY = {
-  unicorn: ['air', '獨角獸：空中可以多跳一次'], magpie: ['air', '藍鵲：空中可以多跳一次'],
+  unicorn: ['air', '獨角獸：空中可以多跳一次'], magpie: ['air', '藍鵲：空中可以多跳一次'], 'flying-squirrel': ['air', '白面鼯鼠：空中可以多跳一次'],
   dragon: ['rock', '小火龍：撞到石頭也不會摔'], kitten: ['magnet', '小貓：吸雪花的範圍比較大'], 'leopard-cat': ['magnet', '石虎：吸雪花的範圍比較大'],
 };
 
