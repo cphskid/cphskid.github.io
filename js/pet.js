@@ -372,7 +372,7 @@ function newsHtml() {
   // 同一座島蓋了好幾個章（守護異世界一關一個章）合成一句，不要同一句重複十幾次
   const sum = new Map();
   news.forEach((g) => {
-    const k = `${['daily', 'dig'].includes(g.source) ? g.source : 'stamp'}:${g.item}`;
+    const k = `${['daily', 'dig', 'drift', 'owl'].includes(g.source) ? g.source : 'stamp'}:${g.item}`;
     const o = sum.get(k) ?? { ...g, qty: 0, n: 0 };
     o.qty += g.qty; o.n += 1;
     sum.set(k, o);
@@ -381,6 +381,8 @@ function newsHtml() {
     const i = item(g.item);
     if (g.source === 'daily') return `今天的 ${g.qty} 份${esc(i?.name ?? '飼料')}送到了`;
     if (g.source === 'dig') return `穿山甲在島上挖到了${esc(i?.name ?? '點心')}！`;
+    if (g.source === 'drift') return `綠蠵龜從海邊帶回了${esc(i?.name ?? '小禮物')}！`;
+    if (g.source === 'owl') return `領角鴞晚上叼來了${esc(i?.name ?? '點心')}！`;
     return `在「${esc(i?.facility_name ?? '島上')}」蓋了${g.n > 1 ? ` ${g.n} 個` : ''}章，拿到${esc(i?.name ?? '點心')}${g.qty > 1 ? ` ×${g.qty}` : ''}`;
   });
   return `<div class="gotnew"><img src="img/fx/sparkle.webp" alt=""><p>${t.join('；')}！</p></div>`;

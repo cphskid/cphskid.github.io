@@ -17,9 +17,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // 每種夥伴擅長的項目（提案 doc「四個項目」表；游泳、尋寶之後的盃才有）
-const GOOD = { run: ['puppy', 'deer', 'leopard-cat'], jump: ['kitten', 'magpie', 'dragon'], swim: ['bear', 'unicorn'], sniff: ['hamster', 'pangolin', 'leaf-butterfly', 'ant-princess'] };
+const GOOD = { run: ['puppy', 'deer', 'leopard-cat'], jump: ['kitten', 'magpie', 'dragon', 'macaque', 'flying-squirrel'], swim: ['bear', 'unicorn', 'otter', 'sea-turtle'], sniff: ['hamster', 'pangolin', 'leaf-butterfly', 'ant-princess', 'owl'] };
 const SPECIES = { puppy: '小狗', kitten: '小貓', hamster: '黃金鼠', bear: '黑熊', magpie: '藍鵲', deer: '梅花鹿', pangolin: '穿山甲',
-  'leopard-cat': '石虎', dragon: '小火龍', unicorn: '獨角獸', 'leaf-butterfly': '枯葉蝶', 'ant-princess': '小蟻公主' };
+  'leopard-cat': '石虎', dragon: '小火龍', unicorn: '獨角獸', 'leaf-butterfly': '枯葉蝶', 'ant-princess': '小蟻公主',
+  otter: '歐亞水獺', 'sea-turtle': '綠蠵龜', macaque: '臺灣獼猴', 'flying-squirrel': '白面鼯鼠', owl: '領角鴞' };
 const EV_NAME = { dash: '跑酷衝刺', jump: '跳高' };
 // 寵物島點心的加成（park_pets.buff，petgames.js BUFF）在運動會的效果
 const BUFF_RUN = { run: '🍊 跑得快：開跑衝刺', jump: '🍎 跳得高', swim: '🐟 游得快：水窪不減速', happy: '🥭 保護泡泡' };
