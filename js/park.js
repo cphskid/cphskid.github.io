@@ -825,10 +825,17 @@ function snowArt() {
     const m = src.match(/img\/l-(\d\d)(-xmas)?\.webp$/);
     if (!m || !XMAS_ART.has(m[1])) return;
     const want = `img/l-${m[1]}${on ? '-xmas' : ''}.webp`;
-    if (src !== want) im.setAttribute('src', want);
+    if (src !== want) {
+      im.setAttribute('src', want);
+      // 島底下泡在海裡的那層（.sink）用島的形狀當遮罩：換成雪景圖時遮罩也要跟著換，不然形狀對不上（2026-12-12 問題回報 #142）
+      im.closest('.isle')?.style.setProperty('--img', `url("${new URL(want, location.href).href}")`);
+    }
   });
 }
-new MutationObserver(() => { if (snow.on()) snowArt(); }).observe(islesLayer, { childList: true, subtree: true });
+// 只在有新的島加進來時檢查（城堡島的箭每 1.2 秒加一支，不用每次都重跑）
+new MutationObserver((ms) => {
+  if (snow.on() && ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches('.isle, img.art') || n.querySelector?.('img.art'))))) snowArt();
+}).observe(islesLayer, { childList: true, subtree: true });
 function paintSnow() {
   paintSnowIsle();
   snowArt();

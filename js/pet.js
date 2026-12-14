@@ -1925,7 +1925,10 @@ async function throwBall(at) {
   for (let k = 0; k < 3; k++) {
     if (!still()) break;
     const side = ball.x > a.x ? -1 : 1;
-    await runTo(a, { x: ball.x + side * .013, y: ball.y + .002 });
+    // 照找到的路繞過去，不直直穿過牆、圍籬、傢俱（2026-12-13 問題回報 #144 貓咪）
+    const path = W.route(occ.solid, a, { x: ball.x + side * .013, y: ball.y + .002 }) ?? W.route(occ.solid, a, ball);
+    if (!path) { say(pick(['球跑到過不去的地方了～', '那邊過不去耶，再丟一次！']), a.p.id); break; }
+    for (const p of path) { if (!still()) break; await runTo(a, p); }
     if (!still()) break;
     a.face = -side;
     setPose(a, k === 2 ? 'cheer' : 'play');
