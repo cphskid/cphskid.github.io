@@ -11,6 +11,9 @@ import { sfx } from './audio.js';
 import * as boards from './boards.js';
 // 共用活動排行榜（park_board.sql）：每張圖一個週榜，id＝'sports-'＋地圖 id
 const boardOf = (mapId) => `sports-${mapId}`;
+// 2026-12-15 Chuck：正式站先只開跑酷（Beta 測試中），跳高、草原盃、龍舟、接飛盤先不放；測試站（/dev/）照樣全部能玩
+const ONLY_DASH = !/^\/dev(\/|$)/.test(location.pathname);
+const BETA = '<span class="sp-beta">Beta 測試中</span>';
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,7 +118,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
   document.body.classList.add('sports-on');
   const cup = 'meadow', C = CUPS[cup];
   let me = null;
-  auth.sports.me().then((m) => { me = m; paintPick(); }).catch(() => {});
+  if (!ONLY_DASH) auth.sports.me().then((m) => { me = m; paintPick(); }).catch(() => {});
   let pick = pets.find((p) => p.id === selected) ?? pets[0] ?? null;
   const done = () => { close(); onClose?.(); };
 
@@ -287,13 +290,13 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     if (!pets.length) return intro();
     veil.innerHTML = `<div class="sp-box sp-hub" role="dialog" aria-modal="true" aria-label="寵物運動會">
       <button class="x" data-close aria-label="關閉"></button>
-      <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會</h2><p>挑一個遊戲，帶夥伴一關一關挑戰！</p></div></div>
+      <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會 ${BETA}</h2><p>${ONLY_DASH ? '運動會還在試玩中，先開放跑酷衝刺！帶夥伴一關一關挑戰吧' : '挑一個遊戲，帶夥伴一關一關挑戰！'}</p></div></div>
       <div class="sp-games">
         <button type="button" class="sp-game" data-game="dash"><img src="img/sports/run/carrot.webp" alt=""><b>跑酷衝刺</b><span data-dash-state>第 1 關</span></button>
-        <button type="button" class="sp-game" data-game="jump"><img src="img/sports/cup-3.webp" alt=""><b>跳高</b><span>練習一場・關卡製作中</span></button>
+        ${ONLY_DASH ? '<button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>更多遊戲</b><span>製作中</span></button>' : `<button type="button" class="sp-game" data-game="jump"><img src="img/sports/cup-3.webp" alt=""><b>跳高</b><span>練習一場・關卡製作中</span></button>
         <button type="button" class="sp-game" data-game="cup"><img src="img/sports/cup-1.webp" alt=""><b>草原盃</b><span data-cup-state>四場連比拿獎盃</span></button>
         <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>划龍舟</b><span>施工中</span></button>
-        <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>接飛盤</b><span>施工中</span></button>
+        <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>接飛盤</b><span>施工中</span></button>`}
       </div></div>`;
     $('[data-close]', veil).onclick = done;
     const paint = () => {
@@ -303,6 +306,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     paint();
     auth.sports.lvMe('dash').then((x) => { lv = x; paint(); }).catch(() => {});
     veil.querySelector('[data-game="dash"]').onclick = () => { sfx('SE-01'); levelMap(); };
+    if (ONLY_DASH) return;
     veil.querySelector('[data-game="cup"]').onclick = () => { sfx('SE-01'); intro(); };
     veil.querySelector('[data-game="jump"]').onclick = () => { sfx('SE-01'); jumpPractice(); };
   }
@@ -331,7 +335,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     };
     veil.innerHTML = `<div class="sp-box sp-map" role="dialog" aria-modal="true" aria-label="跑酷衝刺關卡">
       <button class="x" data-back aria-label="回遊戲館"></button>
-      <h2>跑酷衝刺</h2><p class="sp-cupstate">★ ${lvStars()}/${DASH_LEVELS.length * 3}・第 5、10 關是冠軍賽，要跑贏冠軍才能往下走</p>
+      <h2>跑酷衝刺 ${BETA}</h2><p class="sp-cupstate">★ ${lvStars()}/${DASH_LEVELS.length * 3}・第 5、10 關是冠軍賽，要跑贏冠軍才能往下走</p>
       ${zones.map((z) => `<h3 class="sp-zone" style="background-image:url(img/sports/run/${z.bg}.webp)"><span>${z.name}</span></h3>
         <div class="sp-lvs">${DASH_LEVELS.filter((L) => L.n >= z.from && L.n <= z.to).map(node).join('')}</div>`).join('')}
       <h3>誰要上場？</h3>${petRow()}

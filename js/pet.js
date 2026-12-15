@@ -515,7 +515,7 @@ function openScene({ select, say: first } = {}) {
     <p class="hint">拖曳可以看整座島，兩指或滾輪放大縮小；按住寵物或蛋可以搬到別的地方</p>
     <div class="zoom" aria-label="放大縮小"><button type="button" data-zoom="1.25" aria-label="放大">＋</button><button type="button" data-zoom="0.8" aria-label="縮小">－</button></div>
     ${snow.petButtons()}
-    <button type="button" class="sports-btn" data-sports aria-label="寵物運動會"><img src="img/sports/gate.webp" alt=""><b>運動會</b></button>
+    <button type="button" class="sports-btn" data-sports aria-label="寵物運動會"><img src="img/sports/gate.webp" alt=""><b>運動會</b><i class="sp-beta-tag">Beta</i></button>
     <div class="dock"><div class="pals-s"></div><nav class="bar" aria-label="照顧"></nav></div>
     <div class="bagpop" hidden></div>
     <div class="deco-top" hidden></div>
