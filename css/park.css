@@ -2351,7 +2351,134 @@ body.ski-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 .xtree-help [data-card]:hover,.xtree-help [data-card]:focus-visible{background:#e04848;outline:3px solid #ffd76a;outline-offset:2px}
 .xtree-help [data-card]::before{content:'💌 '}
 
+/* ===== 寵物運動會（js/sports.js，2026-12-02） ===== */
+.pisle .sports-btn{position:absolute;right:calc(env(safe-area-inset-right) + 66px);top:calc(env(safe-area-inset-top) + 76px);z-index:18;width:66px;padding:4px 2px 3px;border-radius:16px;border:3px solid var(--wood);background:var(--cream);box-shadow:0 3px 0 var(--wood);cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation}
+.pisle .sports-btn img{width:46px;height:44px;object-fit:contain}
+.pisle .sports-btn b{font:900 12px/1.2 var(--f-body);color:var(--wood)}
+.pisle .sports-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--wood)}
+.pisle.decorating .sports-btn{display:none}
+body.sports-on #petroom .pisle .view{visibility:hidden}
+.sp-veil{position:fixed;inset:0;z-index:95;background:linear-gradient(#8fd3f4,#c8ecb0);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sp-veil .x{width:48px;height:48px;border:0;padding:0;background:url(../img/ui/close.webp) center/contain no-repeat;cursor:pointer;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3))}
+.sp-veil > .x{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 10px);z-index:3}
+.sp-box{position:relative;width:min(640px,100%);max-height:100%;overflow:auto;background:linear-gradient(#fff9ee,#fff4dc);border:4px solid var(--wood);border-radius:22px;padding:16px 16px 14px;box-shadow:0 6px 0 var(--wood);color:var(--wood)}
+.sp-box > .x{position:absolute;top:8px;right:8px}
+.sp-box h2{margin:0 0 4px;font:900 22px/1.25 var(--f-disp)}
+.sp-box h3{margin:12px 0 6px;font:900 16px/1.2 var(--f-body)}
+.sp-box p{margin:4px 0;font-weight:700;line-height:1.45}
+.sp-box .head{display:flex;gap:12px;align-items:center;padding-right:44px}
+.sp-box .head img{width:76px;height:76px;object-fit:contain;flex:none}
+.sp-cupstate{display:flex;align-items:center;gap:4px;font-size:14px;color:#8a5a2b}
+.sp-cupstate img{width:24px;height:24px;object-fit:contain}
+.sp-maps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 0;padding:0;list-style:none;counter-reset:m}
+.sp-maps li{counter-increment:m;background:#fff;border:2px solid #e3c99a;border-radius:12px;padding:6px 4px;text-align:center;font-size:13px;line-height:1.3}
+.sp-maps li::before{content:counter(m);display:block;font:900 12px/1 var(--f-disp);color:#c98a3a}
+.sp-maps li b{display:block}.sp-maps li span{color:#8a5a2b;font-weight:700}
+.sp-pets{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.sp-pet{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px;border-radius:14px;border:3px solid #e3c99a;background:#fff;cursor:pointer;color:var(--wood);font:inherit;touch-action:manipulation}
+.sp-pet.on{border-color:#ff9a1f;background:#fff1d6;box-shadow:0 0 0 3px #ffd08a}
+.sp-pet img{width:64px;height:64px;object-fit:contain}
+.sp-pet b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-pet small{font-size:12px;font-weight:700;white-space:nowrap}
+.sp-stars{color:#ffb21f;letter-spacing:-1px}.sp-stars i{font-style:normal;color:#e6d8bd}
+.sp-note{font-size:13px;color:#8a5a2b}
+.sp-box .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.sp-box .row.end{justify-content:flex-end}
+.sp-veil .btn{font:900 18px/1 var(--f-body);padding:13px 26px;min-height:48px;border-radius:14px;border:3px solid var(--wood);background:var(--gold);color:var(--wood);box-shadow:0 3px 0 var(--wood);cursor:pointer}
+.sp-veil .btn.ghost{background:var(--cream)}
+.sp-loading{text-align:center;color:var(--wood);font-weight:900}.sp-loading img{width:120px;animation:sp-bob 1s ease-in-out infinite alternate}
+@keyframes sp-bob{to{transform:translateY(-10px)}}
+.sp-n{font:900 14px/1 var(--f-body);color:#c98a3a}
+.sp-mapimg{position:relative;height:170px;border-radius:16px;background:#9ad7f5 center/cover;border:3px solid var(--wood);margin:8px 0;display:flex;flex-direction:column;justify-content:flex-end;padding:10px 12px}
+.sp-mapimg b{font:900 28px/1.1 var(--f-disp);color:#fff;text-shadow:0 2px 0 var(--wood),0 0 6px rgba(0,0,0,.4)}
+.sp-mapimg span{align-self:flex-start;background:#fff;border-radius:999px;padding:2px 10px;font-weight:900;font-size:13px;margin-top:4px}
+.sp-goal{font-size:18px}.sp-tip{font-size:14px;color:#8a5a2b}
+.sp-rank,.sp-total{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.sp-rank li,.sp-total li{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #e3c99a;border-radius:12px;padding:4px 10px;font-weight:700}
+.sp-rank li.me,.sp-total li.me{border-color:#ff9a1f;background:#fff1d6}
+.sp-rank i,.sp-total i{font:900 18px/1 var(--f-disp);font-style:normal;width:20px;text-align:center;color:#c98a3a}
+.sp-rank img{width:36px;height:36px;object-fit:contain}
+.sp-rank b,.sp-total b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-rank em{font-style:normal;font-weight:900;color:#2f9a4a}
+.sp-trophy{display:flex;flex-direction:column;align-items:center;gap:6px;margin:6px 0 10px}
+.sp-trophy img{width:120px;height:120px;object-fit:contain;animation:sp-bob .9s ease-in-out infinite alternate}
+.sp-trophy b{font:900 22px/1.2 var(--f-disp)}
+.sp-save{font-size:13px;color:#8a5a2b}
+.sp-cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.sp-hud{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 12px);display:flex;gap:8px;z-index:2;pointer-events:none}
+.sp-hud b,.sp-hud span{background:rgba(255,255,255,.92);border:3px solid var(--wood);border-radius:999px;padding:5px 12px;font:900 15px/1 var(--f-body);color:var(--wood)}
+.sp-goalbar{position:absolute;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 30px);max-width:min(70%,420px);margin:0;z-index:2;background:rgba(255,255,255,.95);border:3px solid var(--wood);border-radius:16px;padding:8px 12px;font:900 16px/1.35 var(--f-body);color:var(--wood);pointer-events:none}
+.sp-goalbar.flash{animation:sp-flash .5s}
+@keyframes sp-flash{0%{transform:scale(1.08);background:#fff1b8}100%{transform:none}}
+.sp-jumpbtn{position:absolute;right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 30px);z-index:2;width:92px;height:92px;border-radius:50%;border:4px solid var(--wood);background:var(--gold);color:var(--wood);font:900 28px/1 var(--f-disp);box-shadow:0 4px 0 var(--wood);touch-action:none;cursor:pointer}
+.sp-jumpbtn.hot{animation:sp-hot .5s infinite alternate;background:#ffd23f}
+@keyframes sp-hot{to{transform:scale(1.12);box-shadow:0 0 0 8px rgba(255,210,63,.5),0 4px 0 var(--wood)}}
+@media (max-width:520px){.sp-maps{grid-template-columns:repeat(2,1fr)}.sp-mapimg{height:130px}.sp-goalbar{font-size:14px;max-width:62%}.sp-jumpbtn{width:80px;height:80px}}
+.sp-pick .row.end{position:sticky;bottom:-14px;margin:10px -16px -14px;padding:10px 16px 12px;background:linear-gradient(rgba(255,244,220,0),#fff4dc 30%)}
+@media (max-width:720px){.pisle .sports-btn{top:auto;right:auto;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 158px)}}
+@media (max-height:480px){.sp-trophy img{width:80px;height:80px}.sp-mapimg{height:110px}.sp-goalbar{bottom:calc(env(safe-area-inset-bottom) + 8px);font-size:14px;padding:6px 10px}.sp-jumpbtn{bottom:calc(env(safe-area-inset-bottom) + 8px);width:72px;height:72px;font-size:24px}}
+
 /* 全站聖誕煙火（js/fireworks.js）：17:00～24:00 夜間大秀時海面暗一點（只在大地圖） */
 .fw-dusk{position:absolute;inset:0;pointer-events:none;background-color:rgba(12,16,60,.5);opacity:0;transition:opacity 1.5s}
 body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 #gear-menu #fw-btn[aria-pressed="false"]{opacity:.7}
+/* 共用活動排行榜（js/boards.js，2026-12-03）：遊戲裡的榜視窗、開始畫面前 3 名小卡、班級排行「活動」分頁 */
+.bd-veil{position:fixed;inset:0;z-index:130;background:rgba(10,40,70,.55);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);-webkit-user-select:none;user-select:none}
+.bd-box{width:min(560px,100%)}
+.bd-box h2{margin:0 40px 4px 0;font:900 26px/1.2 var(--f-body);color:var(--wood)}
+.bd-box .tip{font:700 14px/1.4 var(--f-body);color:#8a6a4a;margin:6px 0}
+.bd-box .note{font:800 15px/1.4 var(--f-body);color:var(--wood);margin:8px 0 0}
+.board .pt .bd-vs{margin-left:6px;font-size:14px;padding:6px 10px}
+.bd-last{margin:4px 0;font:800 14px/1.4 var(--f-body);color:#a0702a}
+.board .tabs.evtabs .tab{display:flex;align-items:center;gap:6px}
+.board .tabs.evtabs img{width:22px;height:22px;object-fit:contain}
+.bd-top{margin:10px 0;padding:10px 12px;border-radius:16px;background:#fff;border:3px solid var(--cream-2);color:var(--wood)}
+.bd-top h4{margin:0 0 6px;font:900 16px/1.2 var(--f-body)}
+.bd-top ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.bd-top li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:6px;font:800 15px/1.3 var(--f-body)}
+.bd-top li.me{color:#b0700a}
+.bd-top li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-top li i{font-style:normal;text-align:center}
+.bd-top p{margin:6px 0;font:700 14px/1.4 var(--f-body);color:#8a6a4a}
+.bd-top .bd-me{color:var(--wood);font-weight:800}
+.bd-rank{margin:8px 0;font:900 16px/1.4 var(--f-body);color:var(--wood)}
+@media (max-width:520px){.bd-box h2{font-size:22px}.board .pt{font-size:16px}}
+.bd-veil .x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;padding:0;background:url(../img/ui/close.webp) center/contain no-repeat;cursor:pointer;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3));z-index:3}
+.bd-top .sp-wk li{grid-template-columns:minmax(0,1fr) auto}
+.board .tabs.evtabs .tab,.board .tabs.evsub .tab{flex:0 0 auto;white-space:nowrap}
+.board .tabs.evsub{margin-top:0}
+.board .tabs.evsub .tab{font-size:14px;padding:6px 12px;border-width:2px}
+.bd-top .ghost,.sp-box .ghost.small,.bd-box .ghost{font:800 15px/1 var(--f-body);background:#fff;border:2px solid var(--cream-2);border-radius:999px;padding:8px 14px;color:var(--wood);cursor:pointer}
+.bd-top .ghost:hover,.sp-box .ghost.small:hover,.bd-box .ghost:hover{border-color:var(--wood)}
+.sp-pet .sp-buff{background:#fff1b8;border-radius:999px;padding:0 6px;color:#a35a00}
+.sp-buffnote{color:#a35a00;font-weight:900}
+.sp-pet .sp-skill{background:#ffe3f6;border-radius:999px;padding:0 6px;color:#7a1f63}
+.sp-skillnote{color:#7a1f63}
+.sp-skillnote span{color:#a0588f;font-size:.92em}
+/* 運動會遊戲館＋跑酷關卡地圖（2026-12-04） */
+.sp-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.sp-game{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:16px;border:3px solid var(--wood);background:#fff;box-shadow:0 3px 0 var(--wood);color:var(--wood);font:inherit;cursor:pointer;touch-action:manipulation}
+.sp-game img{width:72px;height:72px;object-fit:contain}
+.sp-game b{font:900 18px/1.2 var(--f-body)}.sp-game span{font-size:13px;font-weight:700;color:#8a5a2b}
+.sp-game.off{opacity:.5;filter:grayscale(.7);cursor:default;box-shadow:none}
+.sp-zone{height:70px;margin:14px 0 6px;border-radius:14px;border:3px solid var(--wood);background:center 40%/cover;display:flex;align-items:flex-end;padding:6px 10px}
+.sp-zone span{background:#fff;border-radius:999px;padding:2px 12px;font:900 16px/1.3 var(--f-body);color:var(--wood)}
+.sp-lvs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.sp-lv{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:14px;border:3px solid #e3c99a;background:#fff;color:var(--wood);font:inherit;cursor:pointer;touch-action:manipulation;min-height:84px}
+.sp-lv i{font:900 20px/1.1 var(--f-disp);font-style:normal;color:#c98a3a}
+.sp-lv b{font-size:12px;line-height:1.2;text-align:center}
+.sp-lv .sp-st{color:#ffb21f;letter-spacing:-1px;font-size:14px}.sp-lv .sp-st em{font-style:normal;color:#e6d8bd}
+.sp-lv.boss{border-color:#ff9a1f;background:#fff1d6}
+.sp-lv.now{box-shadow:0 0 0 3px #ffd08a;animation:sp-hot .7s infinite alternate}
+.sp-lv.lock{opacity:.55;cursor:default}
+.sp-pets-row{display:flex;overflow-x:auto;gap:8px;padding-bottom:4px;grid-template-columns:none}
+.sp-pets-row .sp-pet{flex:0 0 104px}
+.sp-stars3{list-style:none;margin:6px 0;padding:0;font-weight:900;font-size:14px;color:#8a5a2b}.sp-stars3 li{margin:2px 0}
+.sp-bigstars{text-align:center;margin:4px 0;font-size:52px;line-height:1;letter-spacing:4px}
+.sp-bigstars i{font-style:normal;color:#e6d8bd;display:inline-block}
+.sp-bigstars i.on{color:#ffb21f;text-shadow:0 3px 0 #c97b00;animation:sp-starin .5s backwards}
+@keyframes sp-starin{from{transform:scale(2.4) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:420px){.sp-lvs{grid-template-columns:repeat(5,1fr);gap:4px}.sp-lv b{font-size:11px}}
+/* 2026-12-15 運動會 Beta 測試中標籤 */
+.sp-beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 12px/1.4 var(--f-body);letter-spacing:.5px;box-shadow:0 2px 0 #c4501d;transform:rotate(-3deg)}
+.pisle .sports-btn{overflow:visible}
+.sp-beta-tag{position:absolute;top:-8px;right:-10px;padding:1px 6px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 10px/1.4 var(--f-body);font-style:normal;box-shadow:0 2px 0 #c4501d;transform:rotate(8deg);pointer-events:none}

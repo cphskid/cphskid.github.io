@@ -418,6 +418,24 @@ export const snow = {
   card:    () => ccall('park_snow_card_done'),   // 第一次寄聖誕卡送 5 片（只一次）
 };
 
+// ---------- 共用活動排行榜（supabase/park_board.sql）：成績由各活動自己的「比完了」函式寫，這裡只讀 ----------
+export const boards = {
+  live: () => ccall('park_boards_live'),
+  get:  (board, code, period = null) => ccall('park_board', { p_board: board, p_code: code, p_period: period }),
+};
+
+// ---------- 寵物運動會（supabase/park_sports.sql） ----------
+export const sports = {
+  me:     () => ccall('park_sports_me'),
+  ghosts: (maps) => ccall('park_sports_ghosts', { p_maps: maps, p_n: 4 }),
+  rival:  (id, maps) => ccall('park_sports_rival', { p_student: id, p_maps: maps }),   // 排行榜上按「挑戰」
+  done:   (cup, runs, pts, medal) => ccall('park_sports_done', { p_cup: cup, p_runs: runs, p_pts: pts, p_medal: medal }),
+  // 遊戲館關卡（supabase/park_sports_levels.sql）
+  lvMe:     (game) => ccall('park_sports_lv_me', { p_game: game }),
+  lvGhosts: (game, level) => ccall('park_sports_lv_ghosts', { p_game: game, p_level: level, p_n: 3 }),
+  lvDone:   (game, level, stars, score, species, stage, name, trace) => ccall('park_sports_lv_done', { p_game: game, p_level: level, p_stars: stars, p_score: score, p_species: species, p_stage: stage, p_name: name, p_trace: trace }),
+};
+
 // ---------- 公共交誼廳＋同伴圈（supabase/park_lounge.sql） ----------
 // 孩子打開樂園時叫一次（這週第一次來就分圈）。state：{lounge, grade, no, size, real}；沒裝 SQL、不是學生是 null
 export const lounge = {
