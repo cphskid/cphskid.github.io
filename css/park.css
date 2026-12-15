@@ -2478,3 +2478,7 @@ body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 .sp-bigstars i.on{color:#ffb21f;text-shadow:0 3px 0 #c97b00;animation:sp-starin .5s backwards}
 @keyframes sp-starin{from{transform:scale(2.4) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:420px){.sp-lvs{grid-template-columns:repeat(5,1fr);gap:4px}.sp-lv b{font-size:11px}}
+/* 2026-12-15 運動會 Beta 測試中標籤 */
+.sp-beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 12px/1.4 var(--f-body);letter-spacing:.5px;box-shadow:0 2px 0 #c4501d;transform:rotate(-3deg)}
+.pisle .sports-btn{overflow:visible}
+.sp-beta-tag{position:absolute;top:-8px;right:-10px;padding:1px 6px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 10px/1.4 var(--f-body);font-style:normal;box-shadow:0 2px 0 #c4501d;transform:rotate(8deg);pointer-events:none}
