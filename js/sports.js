@@ -14,6 +14,20 @@ const boardOf = (mapId) => `sports-${mapId}`;
 // 2026-12-15 Chuck：正式站先只開跑酷（Beta 測試中），跳高、草原盃、龍舟、接飛盤先不放；測試站（/dev/）照樣全部能玩
 const ONLY_DASH = !/^\/dev(\/|$)/.test(location.pathname);
 const BETA = '<span class="sp-beta">Beta 測試中</span>';
+// 運動會留言本（supabase/park_sports_survey.sql，樂園共用問卷 js/survey.js）：跑過 2 關才能寫
+const SURVEY = 'sports-v1';
+let surveyAsked = false;   // 結果畫面只邀一次
+function loadSurvey() {
+  if (window.ParkSurvey) return Promise.resolve(window.ParkSurvey);
+  return new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = new URL('./survey.js', import.meta.url).href;
+    el.onload = () => ok(window.ParkSurvey); el.onerror = no;
+    document.head.appendChild(el);
+  });
+}
+const surveyInfo = () => loadSurvey().then((P) => P.get(SURVEY)).catch(() => null);
+const openSurvey = () => loadSurvey().then((P) => P.open(SURVEY)).catch(() => {});
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -290,7 +304,7 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     if (!pets.length) return intro();
     veil.innerHTML = `<div class="sp-box sp-hub" role="dialog" aria-modal="true" aria-label="寵物運動會">
       <button class="x" data-close aria-label="關閉"></button>
-      <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會 ${BETA}</h2><p>${ONLY_DASH ? '運動會還在試玩中，先開放跑酷衝刺！帶夥伴一關一關挑戰吧' : '挑一個遊戲，帶夥伴一關一關挑戰！'}</p></div></div>
+      <div class="head"><img src="img/sports/gate.webp" alt=""><div><h2>寵物運動會 ${BETA}</h2><p><button type="button" class="ghost small sp-svbtn" data-survey>📝 運動會留言本</button></p><p>${ONLY_DASH ? '運動會還在試玩中，先開放跑酷衝刺！帶夥伴一關一關挑戰吧' : '挑一個遊戲，帶夥伴一關一關挑戰！'}</p></div></div>
       <div class="sp-games">
         <button type="button" class="sp-game" data-game="dash"><img src="img/sports/run/carrot.webp" alt=""><b>跑酷衝刺</b><span data-dash-state>第 1 關</span></button>
         ${ONLY_DASH ? '<button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>更多遊戲</b><span>製作中</span></button>' : `<button type="button" class="sp-game" data-game="jump"><img src="img/sports/cup-3.webp" alt=""><b>跳高</b><span>練習一場・關卡製作中</span></button>
@@ -299,6 +313,8 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
         <button type="button" class="sp-game off" disabled><img src="img/sports/gate.webp" alt=""><b>接飛盤</b><span>施工中</span></button>`}
       </div></div>`;
     $('[data-close]', veil).onclick = done;
+    $('[data-survey]', veil).onclick = () => { sfx('SE-01'); openSurvey(); };
+    surveyInfo().then((x) => { const b = veil && $('[data-survey]', veil); if (b && x && !x.done && x.reward) b.textContent = `📝 運動會留言本・寫完拿 ${x.reward} 時光幣`; });
     const paint = () => {
       const d = $('[data-dash-state]', veil); if (d && lv) d.textContent = `第 ${lvTop()} 關・★ ${lvStars()}/${DASH_LEVELS.length * 3}`;
       const c = $('[data-cup-state]', veil); const m = me?.cups?.[cup]; if (c && m?.medal) c.textContent = `最好：${['', '銅盃', '銀盃', '金盃'][m.medal]}`;
@@ -399,6 +415,18 @@ export async function openSports({ pets = [], selected = null, onClose } = {}) {
     try {
       lv = await auth.sports.lvDone('dash', L.n, n, myScore, pick.species, pick.stage || 1, pick.name || '', trace);
       const s = $('.sp-save', veil); if (s) s.textContent = lv?.newStars ? `拿到 ${lv.newStars} 顆新星星！同學跑這關時會看到你的影子。` : '紀錄存好了！';
+      // 跑過 2 關後邀請寫留言本（還沒寫過、這次打開只邀一次）
+      if (!surveyAsked && Object.values(lv?.levels ?? {}).filter((x) => x.stars >= 1).length >= 2) {
+        const x = await surveyInfo();
+        if (x && x.can && !x.done && s?.isConnected) {
+          surveyAsked = true;
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn ghost small sp-svbtn';
+          b.textContent = `📝 運動會還在試玩，跟我們說說好不好玩${x.reward ? `（拿 ${x.reward} 時光幣）` : ''}`;
+          b.onclick = () => { sfx('SE-01'); openSurvey(); };
+          s.after(b);
+        }
+      }
     } catch (e) { const s = $('.sp-save', veil); if (s) s.textContent = `紀錄沒存到：${e.message}`; }
   }
 

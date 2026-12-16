@@ -2482,3 +2482,5 @@ body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 .sp-beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 12px/1.4 var(--f-body);letter-spacing:.5px;box-shadow:0 2px 0 #c4501d;transform:rotate(-3deg)}
 .pisle .sports-btn{overflow:visible}
 .sp-beta-tag{position:absolute;top:-8px;right:-10px;padding:1px 6px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 10px/1.4 var(--f-body);font-style:normal;box-shadow:0 2px 0 #c4501d;transform:rotate(8deg);pointer-events:none}
+.sp-svbtn{margin:6px auto 0;display:block;max-width:100%;white-space:normal}
+.sp-hub .head .sp-svbtn{margin:4px 0;display:inline-block}

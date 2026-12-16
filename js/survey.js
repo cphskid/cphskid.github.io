@@ -92,6 +92,8 @@
 .psv-faces .psv-o{min-height:96px}
 .psv textarea{box-sizing:border-box;width:100%;min-height:110px;padding:10px 12px;border-radius:14px;border:3px solid #e3c79a;background:#fff;font:500 17px/1.5 "Noto Sans TC",system-ui,sans-serif;color:var(--ink);resize:none}
 .psv textarea:focus{outline:none;border-color:#e08a1e}
+.psv-w{box-sizing:border-box;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;border:3px solid #e3c79a;background:#fff;font:500 17px/1.4 "Noto Sans TC",system-ui,sans-serif;color:var(--ink)}
+.psv-w:focus{outline:none;border-color:#e08a1e}
 .psv-count{text-align:right;font:500 13px/1.4 system-ui;color:#8a6a4a}
 .psv-foot{display:flex;align-items:center;gap:10px;padding:10px 14px 12px;border-top:2px dashed #e3c79a}
 .psv-goal{flex:1;display:flex;align-items:center;gap:6px;font:900 16px/1.3 "Noto Sans TC",system-ui,sans-serif;color:#24585c}
@@ -173,6 +175,7 @@
     const visible = () => steps.filter((st) => !st.parent || ans[st.parent.id] !== false);
     let at = 0;
     let shownHand = false;
+    let wantFocus = false;
     const total = () => visible().filter((st) => !st.parent).length;
     const mainIndex = (st) => visible().filter((x) => !x.parent).indexOf(st.parent ? visible().find((x) => x.q === st.parent) : st);
 
@@ -206,6 +209,9 @@
         const on = (id) => (Array.isArray(cur) ? cur.includes(id) : cur === id);
         opts = `<div class="psv-opts">${optsOf(q).map((x) => `<button class="psv-o ${on(x.id) ? 'on' : ''}" data-v="${esc(x.id)}">
           ${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="e">${esc(x.icon || '✨')}</span>`}<span>${esc(x.label)}</span></button>`).join('')}</div>`;
+        // 選項有 write（最多幾個字）：點了它下面多一格讓孩子自己寫（2026-12-16 Chuck：運動會第 8 題）；存在 answers['<題目>_w']
+        const w = optsOf(q).find((x) => x.write && on(x.id));
+        if (w) opts += `<input class="psv-w" type="text" maxlength="${Number(w.write) || 30}" placeholder="寫寫看你想要什麼（可以不寫）" value="${esc(ans[q.id + '_w'] || '')}">`;
       } else if (q.type === 'text') {
         opts = `<textarea maxlength="${q.max || 100}" placeholder="想到什麼都可以寫">${esc(text)}</textarea><div class="psv-count"><span>${text.length}</span> / ${q.max || 100}</div>`;
       }
@@ -234,6 +240,11 @@
         if (at < visible().length - 1) { at++; paint(true); } else submit();
       };
       if (nextBtn) nextBtn.onclick = go;
+      const wi = veil.querySelector('.psv-w');
+      if (wi) {
+        wi.oninput = () => { ans[q.id + '_w'] = wi.value; };
+        if (wantFocus) { wantFocus = false; setTimeout(() => wi.focus(), 30); }
+      }
       const ta = veil.querySelector('textarea');
       if (ta) {
         ta.oninput = () => {
@@ -250,18 +261,19 @@
           else if (q.multi) {
             const arr = Array.isArray(ans[q.id]) ? ans[q.id].slice() : [];
             const i = arr.indexOf(v);
-            if (i >= 0) arr.splice(i, 1);
+            if (i >= 0) { arr.splice(i, 1); if (optsOf(q).find((x) => x.id === v)?.write) delete ans[q.id + '_w']; }
             else {
               if (q.max && arr.length >= q.max) { err.hidden = false; err.textContent = `最多點 ${q.max} 個，想換就先點掉一個`; return; }
               arr.push(v);
             }
             ans[q.id] = arr;
-          } else ans[q.id] = v;
+          } else { if (ans[q.id] !== v) delete ans[q.id + '_w']; ans[q.id] = v; }
           const opt = optsOf(q).find((x) => x.id === v);
+          if (opt?.write && (Array.isArray(ans[q.id]) ? ans[q.id].includes(v) : ans[q.id] === v)) wantFocus = true;
           if (opt && q.from) names[v] = opt.label;
           shownHand = true;
           // 單選點完自動下一題（最後一題除外，留給「送出」）
-          if (!q.multi && !st.parent && q.type !== 'text' && at < visible().length - 1) { at++; setTimeout(() => paint(true), 160); }
+          if (!q.multi && !st.parent && q.type !== 'text' && !opt?.write && at < visible().length - 1) { at++; setTimeout(() => paint(true), 160); }
           else paint(false);
         };
       });
@@ -284,6 +296,7 @@
       const sayQ = s.questions.find((q) => q.type === 'text');
       const answers = {};
       for (const q of s.questions) if (q.type !== 'text' && ans[q.id] !== undefined) answers[q.id] = ans[q.id];
+      for (const q of s.questions) { const w = String(ans[q.id + '_w'] || '').trim().slice(0, 60); if (w && answers[q.id] !== undefined) answers[q.id + '_w'] = w; }
       // 遊戲給的選項（例如玩過哪些）也存起來：後台才算得出「卡住率」＝點卡住的人÷有這個選項的人
       const pool = {};
       for (const [k, list] of Object.entries(pools)) {
