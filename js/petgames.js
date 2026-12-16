@@ -12,13 +12,27 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const TREES = { orange: '橘子樹', apple: '蘋果樹', mango: '芒果樹' };
 export const FRUIT = { orange: '橘子', apple: '蘋果', mango: '芒果' };
-// 食譜：兩樣材料 → 點心（吃了 2 小時的能力）
+// 食譜：兩樣材料 → 點心。hours＝直接拿的效果時數（裝飾 +1、加配料 +2），稀有魚做的比較久。
+// 跟資料庫 park_pet_recipes 一致（材料、時數以伺服器為準，這裡給名字和畫面用）。2026-12-16 第一批新增 7 道。
 export const RECIPES = [
-  { code: 'bake-orange', name: '橘子小蛋糕', need: { 'fruit-orange': 2 }, buff: '跑得快' },
-  { code: 'bake-apple', name: '蘋果派', need: { 'fruit-apple': 2 }, buff: '跳得高' },
-  { code: 'bake-mango', name: '芒果布丁', need: { 'fruit-mango': 2 }, buff: '心情超好' },
-  { code: 'bake-fish', name: '鮮魚餅乾', need: { 'fish-s': 2 }, buff: '游得快' },
+  { code: 'bake-orange', name: '橘子小蛋糕', need: { 'fruit-orange': 2 }, buff: '跑得快', hours: 2 },
+  { code: 'bake-apple', name: '蘋果派', need: { 'fruit-apple': 2 }, buff: '跳得高', hours: 2 },
+  { code: 'bake-mango', name: '芒果布丁', need: { 'fruit-mango': 2 }, buff: '心情超好', hours: 2 },
+  { code: 'bake-fish', name: '鮮魚餅乾', need: { 'fish-s': 2 }, buff: '游得快', hours: 2 },
+  { code: 'bake-tart', name: '橘子蘋果塔', need: { 'fruit-orange': 1, 'fruit-apple': 1 }, buff: '跑得快', hours: 2 },
+  { code: 'bake-tropic', name: '熱帶水果蛋糕', need: { 'fruit-orange': 1, 'fruit-mango': 1 }, buff: '心情超好', hours: 2 },
+  { code: 'bake-mangopie', name: '芒果蘋果派', need: { 'fruit-mango': 1, 'fruit-apple': 1 }, buff: '跳得高', hours: 2 },
+  { code: 'bake-seedbar', name: '葵花子穀物棒', need: { seeds: 2 }, buff: '跳得高', hours: 2 },
+  { code: 'bake-fatfish', name: '胖胖魚燒', need: { 'fish-m': 2 }, buff: '游得快', hours: 2 },
+  { code: 'bake-carppie', name: '大鯉魚派', need: { 'fish-l': 1, 'fruit-orange': 1 }, buff: '游得快', hours: 3, rare: true },
+  { code: 'bake-starlight', name: '夜光星星餅', need: { 'fish-night': 1, seeds: 1 }, buff: '心情超好', hours: 3, rare: true },
 ];
+// 材料不夠時告訴孩子去哪裡拿
+const WHERE = {
+  'fish-s': '去池塘釣魚', 'fish-m': '去池塘釣中等的魚', 'fish-l': '去池塘釣大魚',
+  'fish-night': '有石虎的話，晚上 6 點後去池塘釣', seeds: '收成時黃金鼠會撿，商店也有賣',
+};
+const whereGet = (k) => WHERE[k] ?? (k.startsWith('fruit-') ? `去澆${TREES[k.slice(6)]}` : '');
 export const BUFF = { run: '⚡ 跑得快', jump: '🦘 跳得高', happy: '💖 心情超好', swim: '🌊 游得快' };
 const NAME = { 'fish-s': '小溪魚', 'fish-m': '胖胖魚', 'fish-l': '大鯉魚', 'fish-night': '夜光魚',
                'fruit-orange': '橘子', 'fruit-apple': '蘋果', 'fruit-mango': '芒果', seeds: '葵花子' };
@@ -361,25 +375,40 @@ async function reap(tree, b) {
 // ---------- 烤點心 ----------
 // 選食譜（材料夠才能選）→ 顧火候：按住「加柴」溫度上升、放開慢慢降，溫度停在綠色區累積 3 秒就烤熟。
 // 太燙（紅色區）待太久＝有點焦，只出 1 個；顧得好出 2 個（不會烤失敗）。
-// 烤好後可以「直接拿」，或「幫它裝飾」：照夥伴想要的樣子把 3 個裝飾擺上去，效果 2 → 3 小時；
-// 裝飾時加一份食材攤的配料（蜂蜜、鮮奶油、巧克力）變豪華點心，效果 4 小時。
+// 烤好後可以「直接拿」，或「幫它裝飾」：照夥伴想要的樣子把 3 個裝飾擺上去，效果多 1 小時；
+// 裝飾時加一份食材攤的配料（蜂蜜、鮮奶油、巧克力）變豪華點心，效果多 2 小時。
+// 選食譜的畫面就是「食譜書」：做過的打勾、沒做過的是剪影，每道都做過拿「小烘焙師」勳章（伺服器蓋）。
 // 小火龍：綠色區比較大、風吹得溫度比較不會亂跳。
 export function openBake(c) {
   ctx = c;
   const have = inv();
+  const baked = ctx.state().baked ?? {};
+  const made = RECIPES.filter((r) => baked[r.code]).length;
   const card = (r) => {
     const lack = Object.entries(r.need).filter(([k, n]) => (have[k] ?? 0) < n);
+    const done = !!baked[r.code];
     const need = Object.entries(r.need).map(([k, n]) => `<span class="${(have[k] ?? 0) >= n ? 'ok' : 'no'}"><img src="${img(k)}" alt="">${NAME[k]} ${have[k] ?? 0}/${n}</span>`).join('');
-    return `<button type="button" class="pb-r${lack.length ? ' lack' : ''}" data-recipe="${r.code}" ${lack.length ? 'disabled' : ''}>
-      <img class="snack" src="${img(r.code)}" alt=""><b>${r.name}</b><small class="bf">吃了${r.buff}</small>
-      <span class="need">${need}</span>${lack.length ? `<small class="pb-hint">${lack[0][0].startsWith('fish') ? '去池塘釣魚' : `去澆${TREES[lack[0][0].slice(6)]}`}</small>` : ''}</button>`;
+    return `<button type="button" class="pb-r${lack.length ? ' lack' : ''}${done ? ' done' : ' new'}" data-recipe="${r.code}" ${lack.length ? 'aria-disabled="true"' : ''}>
+      ${done ? '<i class="pb-tick" aria-label="做過了">✓</i>' : '<i class="pb-new">還沒做過</i>'}
+      <img class="snack" src="${img(r.code)}" alt=""><b>${r.name}</b><small class="bf">吃了${r.buff}・${r.hours} 小時${r.rare ? ' 🌟' : ''}</small>
+      <span class="need">${need}</span>${lack.length ? `<small class="pb-hint">${whereGet(lack[0][0])}</small>` : ''}</button>`;
   };
-  frame('pg-bake', '烤點心', `<p class="lead">選一個食譜，材料夠的就能烤。烤好的點心給照顧中的夥伴吃，會有特別的本事！</p>
+  frame('pg-bake', '烤點心', `<div class="pb-book"><b>📖 食譜書</b><span>已做 ${made}/${RECIPES.length} 道</span>
+      <div class="pw-bar"><i style="width:${made / RECIPES.length * 100}%"></i></div>
+      <small>${made >= RECIPES.length ? '🏅 每道都做過了，你是小烘焙師！' : '每道都做過一次，可以拿到「小烘焙師」勳章'}</small></div>
+    <p class="lead">選一個食譜，材料夠的就能烤。烤好的點心給照顧中的夥伴吃，會有特別的本事！</p>
     <div class="pb-list">${RECIPES.map(card).join('')}</div>
     <p class="pg-goal" aria-live="polite"></p>`);
   const any = RECIPES.some((r) => Object.entries(r.need).every(([k, n]) => (have[k] ?? 0) >= n));
   goal(any ? '點一個食譜開始烤' : '材料還不夠：先去收成果子或釣魚');
-  pop.querySelectorAll('[data-recipe]').forEach((b) => { b.onclick = () => bakeRun(RECIPES.find((r) => r.code === b.dataset.recipe)); });
+  pop.querySelectorAll('[data-recipe]').forEach((b) => {
+    b.onclick = () => {
+      const rec = RECIPES.find((r) => r.code === b.dataset.recipe);
+      const lack = Object.entries(rec.need).filter(([k, n]) => (inv()[k] ?? 0) < n);
+      if (lack.length) { goal(`${rec.name}還差${lack.map(([k, n]) => `${NAME[k]} ${n - (inv()[k] ?? 0)} 個`).join('、')}：${whereGet(lack[0][0])}`, true); return; }
+      bakeRun(rec);
+    };
+  });
 }
 
 function bakeRun(rec) {
@@ -445,8 +474,8 @@ function bakeRun(rec) {
     const row = document.createElement('div');
     row.className = 'pb-pick';
     row.innerHTML = `<p class="pb-res"><b>${why}烤好 ${rec.name} ×${n}</b></p>
-      <button type="button" class="btn" data-deco>✨ 幫它裝飾<small>效果變 3 小時，加配料 4 小時</small></button>
-      <button type="button" class="ghost" data-plain>直接拿（效果 2 小時）</button>`;
+      <button type="button" class="btn" data-deco>✨ 幫它裝飾<small>效果變 ${rec.hours + 1} 小時，加配料 ${rec.hours + 2} 小時</small></button>
+      <button type="button" class="ghost" data-plain>直接拿（效果 ${rec.hours} 小時）</button>`;
     pop.querySelector('.pg').appendChild(row);
     goal('要幫點心裝飾嗎？');
     $('[data-plain]', row).onclick = () => bakeSave(rec, good, false, null);
@@ -472,8 +501,8 @@ function decorate(rec, good) {
       <div class="pd-cake big"><img class="snack" src="${img(rec.code)}" alt=""><img class="pd-top" alt="" hidden>${spotHtml([], 'put')}<div class="pg-got" hidden></div></div>
     </div>
     <div class="pd-tray">${keys.map((k) => `<button type="button" class="pd-piece" data-piece="${k}" aria-label="${DECO[k]}"><img src="img/pet/game/deco-${k}.webp" alt=""><small>${DECO[k]}</small></button>`).join('')}</div>
-    <div class="pd-tops">${tops.length ? `<span>加配料（效果 4 小時）：</span>${tops.map((k) => `<button type="button" class="pf-chip" data-top="${k}"><img src="${img(k)}" alt="">${NAME[k]} ×${inv()[k]}</button>`).join('')}`
-      : '<span>商店的「食材攤」有賣配料，裝飾時加一份效果變 4 小時</span>'}</div>
+    <div class="pd-tops">${tops.length ? `<span>加配料（效果 ${rec.hours + 2} 小時）：</span>${tops.map((k) => `<button type="button" class="pf-chip" data-top="${k}"><img src="${img(k)}" alt="">${NAME[k]} ×${inv()[k]}</button>`).join('')}`
+      : `<span>商店的「食材攤」有賣配料，裝飾時加一份效果變 ${rec.hours + 2} 小時</span>`}</div>
     <p class="pg-goal" aria-live="polite"></p>
     <div class="row"><button type="button" class="btn" data-done disabled>完成裝飾</button></div>`);
   const me = alive, order = $('.pd-order', pop);
@@ -539,9 +568,12 @@ async function bakeSave(rec, good, deco, top) {
   try { r = await ctx.api.bake(rec.code, good, deco, top); } catch (err) { goal(err.message); pop.querySelectorAll('.pb-pick button').forEach((b) => { b.disabled = false; }); return; }
   if (me !== alive) return;
   ctx.refresh(r);
-  const hours = top ? 4 : deco ? 3 : 2;
+  const hours = rec.hours + (top ? 2 : deco ? 1 : 0);
   const label = top ? `豪華${rec.name}` : deco ? `裝飾${rec.name}` : rec.name;
-  got(`<img src="${img(rec.code)}" alt=""><b>${label} ×${r.n ?? (good ? 2 : 1)}</b><small>拿去「餵食」給夥伴吃，${hours} 小時內${rec.buff}</small>`, 60000);
+  const made = RECIPES.filter((x) => (r.baked ?? {})[x.code]).length;
+  const book = r.medal ? `<small class="pb-medal">🏅 食譜書每道都做過了！拿到「小烘焙師」勳章（在護照「樂園活動」頁）</small>`
+    : r.first ? `<small class="pb-first">📖 新食譜！食譜書已做 ${made}/${RECIPES.length} 道</small>` : '';
+  got(`<img src="${img(rec.code)}" alt=""><b>${label} ×${r.n ?? (good ? 2 : 1)}</b><small>拿去「餵食」給夥伴吃，${hours} 小時內${rec.buff}</small>${book}`, 60000);
   $('.pb-pick', pop)?.remove();
   $('.pd-tray', pop)?.remove();
   $('.pd-tops', pop)?.remove();

@@ -72,6 +72,29 @@ select test_denied($$select public.park_pet_feed('cook-bait')$$, '材料不能�
 reset role; update public.park_pets set fed_at = now() - interval '20 hours' where student_id = 'e7100000-0000-0000-0000-000000000012' and active; set role authenticated;
 select public.park_pet_feed('bake-orange-gold') as e \gset
 select test_ok(exists (select 1 from jsonb_array_elements(:'e'::jsonb -> 'pets') p where (p ->> 'active')::boolean and (p ->> 'buff_until')::timestamptz > now() + interval '3 hours 50 minutes'), '豪華點心效果 4 小時');
+\echo '── 新食譜、食譜書、小烘焙師'
+select test_ok((select count(*) from jsonb_array_elements(public.park_pet_state('e7100000-0000-0000-0000-000000000012') -> 'recipes')) = 11, '食譜書有 11 道');
+select test_ok((public.park_pet_state('e7100000-0000-0000-0000-000000000012') -> 'baked' ->> 'bake-orange')::int >= 1, '做過的食譜記起來');
+reset role; insert into public.park_pet_inventory (student_id, item, qty) values ('e7100000-0000-0000-0000-000000000012', 'fish-l', 1), ('e7100000-0000-0000-0000-000000000012', 'fruit-orange', 1)
+  on conflict (student_id, item) do update set qty = excluded.qty;
+update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;
+select public.park_pet_bake('bake-carppie', true, true) as c \gset
+select test_ok((:'c'::jsonb -> 'inventory' ->> 'bake-carppie-deco')::int = 2 and :'c'::jsonb -> 'inventory' -> 'fish-l' is null and (:'c'::jsonb ->> 'first')::boolean, '大鯉魚派：一條大鯉魚＋一顆橘子，第一次做');
+select test_ok((select (i ->> 'buff_hours')::int from jsonb_array_elements(:'c'::jsonb -> 'items') i where i ->> 'code' = 'bake-carppie-deco') = 4, '稀有魚點心裝飾後 4 小時');
+reset role;
+select test_ok(public.park_pet_sell_price('bake-carppie-gold') = 8 and public.park_pet_sell_price('bake-starlight') = 5, '新點心食材攤也收');
+insert into public.park_pet_baked (student_id, recipe) select 'e7100000-0000-0000-0000-000000000012', r.code from public.park_pet_recipes r where r.code <> 'bake-seedbar' on conflict do nothing;
+insert into public.park_pet_inventory (student_id, item, qty) values ('e7100000-0000-0000-0000-000000000012', 'seeds', 2)
+  on conflict (student_id, item) do update set qty = excluded.qty;
+update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;
+select public.park_pet_bake('bake-seedbar', false) as m \gset
+select test_ok((:'m'::jsonb ->> 'medal')::boolean, '11 道都做過拿小烘焙師');
+reset role;
+select test_ok(exists (select 1 from public.park_student_stamps where student_id = 'e7100000-0000-0000-0000-000000000012' and facility = 'events' and stamp = 'pet-baker'), '勳章蓋上');
+insert into public.park_pet_inventory (student_id, item, qty) values ('e7100000-0000-0000-0000-000000000012', 'seeds', 2)
+  on conflict (student_id, item) do update set qty = excluded.qty;
+update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;
+select test_ok(not (public.park_pet_bake('bake-seedbar', false) ->> 'medal')::boolean, '再做一次不會再給一次');
 select test_ok((public.park_pet_bait() ->> 'bait')::int = 5, '用魚餌');
 select test_denied($$select public.park_pet_bait()$$, '魚餌用完了');
 reset role; update public.park_pet_trees set last_water = last_water - 1, grow = 0 where student_id = 'e7100000-0000-0000-0000-000000000012'; update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;

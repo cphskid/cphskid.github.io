@@ -49,6 +49,9 @@ const clone = () => JSON.parse(JSON.stringify(S));
 // C 期小遊戲（?farm=1：材料先給一些、橘子樹快熟了）
 S.trees = q.get('farm') ? { orange: { grow: 2, watered: false } } : {};
 if (q.get('farm')) Object.assign(S.inventory, { 'fruit-orange': 6, 'fish-s': 1, 'cook-honey': 1, 'cook-bait': 1, 'cook-fert': 1 });
+// ?baked=bake-orange,bake-apple：食譜書上做過的；?farm=2 新食譜的材料也給
+S.baked = Object.fromEntries((q.get('baked') ?? '').split(',').filter(Boolean).map((k) => [k, 1]));
+if (q.get('farm') === '2') Object.assign(S.inventory, { 'fruit-apple': 2, 'fruit-mango': 1, 'fish-l': 1, seeds: 1 });
 const add = (k, n) => { S.inventory[k] = (S.inventory[k] ?? 0) + n; };
 const T = (t) => (S.trees[t] ??= { grow: 0, watered: false });
 const games = {
@@ -60,9 +63,12 @@ const games = {
   bait: async () => { if (!S.inventory['cook-bait']) throw new Error('沒有魚餌'); S.inventory['cook-bait'] -= 1; return { ...clone(), did: 'bait', bait: 5 }; },
   harvest: async (t) => { const x = T(t); if (x.grow < 3) throw new Error('還沒結果喔'); x.grow = 0; add('fruit-' + t, 3);
     return { ...clone(), did: 'harvest', reap: { fruit: 'fruit-' + t, n: 3, seeds: 0 } }; },
-  bake: async (rec, good, deco, top) => { const need = { 'bake-orange': 'fruit-orange', 'bake-apple': 'fruit-apple', 'bake-mango': 'fruit-mango', 'bake-fish': 'fish-s' }[rec];
-    if ((S.inventory[need] ?? 0) < 2) throw new Error('材料不夠'); S.inventory[need] -= 2;
-    if (top) S.inventory[top] -= 1; const item = rec + (top ? '-gold' : deco ? '-deco' : ''); add(item, good ? 2 : 1); return { ...clone(), did: 'bake', item, n: good ? 2 : 1 }; },
+  bake: async (rec, good, deco, top) => { const { RECIPES } = await import('./js/petgames.js'); const r = RECIPES.find((x) => x.code === rec);
+    if (!r) throw new Error('沒有這個食譜'); if (Object.entries(r.need).some(([k, n]) => (S.inventory[k] ?? 0) < n)) throw new Error('材料不夠');
+    Object.entries(r.need).forEach(([k, n]) => { S.inventory[k] -= n; });
+    if (top) S.inventory[top] -= 1; const item = rec + (top ? '-gold' : deco ? '-deco' : ''); add(item, good ? 2 : 1);
+    const first = !S.baked[rec]; S.baked[rec] = (S.baked[rec] ?? 0) + 1; const medal = first && Object.keys(S.baked).length >= RECIPES.length;
+    return { ...clone(), did: 'bake', item, n: good ? 2 : 1, first, medal }; },
 };
 // ?eggs=N：島上有 N 顆等著孵的蛋（可以拖）
 if (q.get('eggs')) S.eggs = ['bear', 'magpie', 'deer', 'pangolin'].slice(0, +q.get('eggs')).map((sp, i) => ({ species: sp, source: i === 1 ? 'parent' : 'stamp', hatch_on: new Date(Date.now() + (8 + 24 * (i + 1)) * 3600e3).toISOString().slice(0, 10) }));
