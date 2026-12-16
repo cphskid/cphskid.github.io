@@ -1,0 +1,228 @@
+-- =============================================================================
+-- 時光博物館（設施 time_museum，2026-12-16 第一期）
+-- =============================================================================
+--
+-- 一條可以左右橫移的長廊（museum/）：八個展廳＝島嶼開拓者八章。展品＝開拓者圖鑑卡（讀 island_saves，不另外存）。
+-- 過了那一章（island_saves.done），那一廳的「動手展台」打開；第一～三廳還有工坊（考古、部落工藝坊、沉船打撈）。
+--
+--   museum_track(item)        學生：做完一件事。item：
+--                               x-<廳>        動手展台三題做完（要那一章過關）
+--                               c-<廳>-<0..2> 挑戰卡過關（要先做完 x-<廳>）
+--                               t-12/48/96    時光長廊排好幾件
+--                               w-<工坊>      今天的工坊做完（一天記一次）
+--                               f-<寶物>      工坊找到寶物（museum_find_list 裡有的；同一個工坊一天最多 4 件）
+--   museum_me()               學生：{done[], finds{寶物:次數}, shelf{格:寶物}, today{工坊:日期}}
+--   museum_shelf_save(jsonb)  學生：「我的特展」12 格擺什麼（只能擺自己有的寶物）
+--   museum_coin_sources(uuid) 樂園時光幣：展台 5、挑戰卡 3、長廊 12/48 件各 5、96 件 20、每種寶物第一次 3
+--   museum_earned_stamps(uuid) 護照勳章：六枚（img/stamp/museum-*.webp）
+--
+-- 套用順序：park_coins.sql → park_passport.sql → 開拓者 island_pioneer.sql → 這份（重跑沒關係）
+
+create table if not exists public.museum_progress (
+  student_id     uuid not null references public.students(id) on delete cascade,
+  item           text not null check (item ~ '^[a-z][a-z0-9-]{1,30}$'),
+  plays          int not null default 1,
+  first_done_at  timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  primary key (student_id, item)
+);
+alter table public.museum_progress enable row level security;
+revoke all on public.museum_progress from public, anon, authenticated;
+
+create table if not exists public.museum_finds (
+  student_id  uuid not null references public.students(id) on delete cascade,
+  find        text not null,
+  n           int not null default 1,
+  first_at    timestamptz not null default now(),
+  last_day    date not null default (now() at time zone 'Asia/Taipei')::date,
+  day_n       int not null default 1,          -- last_day 那天找到幾次（防刷）
+  primary key (student_id, find)
+);
+alter table public.museum_finds enable row level security;
+revoke all on public.museum_finds from public, anon, authenticated;
+
+create table if not exists public.museum_days (
+  student_id  uuid not null references public.students(id) on delete cascade,
+  work        text not null check (work in ('dig', 'craft', 'wreck')),
+  day         date not null,
+  primary key (student_id, work, day)
+);
+alter table public.museum_days enable row level security;
+revoke all on public.museum_days from public, anon, authenticated;
+
+create table if not exists public.museum_shelf (
+  student_id  uuid primary key references public.students(id) on delete cascade,
+  shelf       jsonb not null default '{}'::jsonb,
+  updated_at  timestamptz not null default now()
+);
+alter table public.museum_shelf enable row level security;
+revoke all on public.museum_shelf from public, anon, authenticated;
+
+-- 展廳 → 開拓者存檔格子；工坊 → 要先過哪一章。前端 src/data/halls.ts 要一樣。
+create or replace function public.museum_halls()
+returns table (hall text, work text)
+language sql immutable as $$
+  values ('ch1', 'dig'), ('ch2', 'craft'), ('ch3', 'wreck'), ('ch4', null), ('ch5', null), ('ch6', null), ('ch7', null), ('end', null);
+$$;
+-- 寶物 → 哪個工坊、稀有。前端 src/data/finds.ts 要一樣。
+create or replace function public.museum_find_list()
+returns table (find text, work text, rare boolean)
+language sql immutable as $$
+  values ('f-flake','dig',false),('f-shard1','dig',false),('f-shard2','dig',false),('f-shard3','dig',false),('f-adze','dig',false),
+         ('f-sinker','dig',false),('f-knife','dig',false),('f-jade','dig',true),('f-needle','dig',false),('f-shell','dig',false),
+         ('f-jaw','dig',false),('f-beads','dig',false),('f-pot','dig',false),
+         ('f-basket','craft',false),('f-backbasket','craft',false),('f-cake','craft',false),('f-cloth-red','craft',false),
+         ('f-cloth-blue','craft',false),('f-cloth-gold','craft',false),('f-cloth-rare','craft',true),('f-spoon','craft',false),
+         ('f-cup','craft',false),('f-plate','craft',false),('f-millet','craft',false),('f-strap','craft',false),
+         ('f-plate-blue','wreck',false),('f-bowl','wreck',false),('f-coins','wreck',false),('f-pipe','wreck',false),
+         ('f-hides','wreck',false),('f-sugarjar','wreck',false),('f-bottle','wreck',false),('f-pewter','wreck',false),
+         ('f-ball','wreck',false),('f-compass','wreck',false),('f-bell','wreck',true),('f-astrolabe','wreck',true);
+$$;
+
+create or replace function public.museum_cleared(p_student uuid, p_hall text)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.island_saves s where s.student_id = p_student and s.slot = p_hall and s.done);
+$$;
+
+create or replace function public.museum_track(p_item text)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_me   uuid := public.current_student_id();
+  v_item text := lower(btrim(coalesce(p_item, '')));
+  v_day  date := (now() at time zone 'Asia/Taipei')::date;
+  v_work text;
+  v_hall text;
+  v_cnt  int;
+begin
+  if v_me is null then return; end if;
+  if v_item ~ '^x-(ch[1-7]|end)$' then
+    if not public.museum_cleared(v_me, substr(v_item, 3)) then return; end if;
+  elsif v_item ~ '^c-(ch[1-7]|end)-[0-2]$' then
+    v_hall := split_part(v_item, '-', 2);
+    if not exists (select 1 from public.museum_progress p where p.student_id = v_me and p.item = 'x-' || v_hall) then return; end if;
+  elsif v_item in ('t-12', 't-48', 't-96') then
+    -- 長廊能排的件數＝開拓者拿到的圖鑑卡數
+    if (select coalesce(sum(case when jsonb_typeof(s.data -> 'cards') = 'array' then jsonb_array_length(s.data -> 'cards') else 0 end), 0)
+          from public.island_saves s where s.student_id = v_me and s.slot in ('ch1','ch2','ch3','ch4','ch5','ch6','ch7','end'))
+       < substr(v_item, 3)::int then return; end if;
+  elsif v_item ~ '^w-(dig|craft|wreck)$' then
+    v_work := substr(v_item, 3);
+    select h.hall into v_hall from public.museum_halls() h where h.work = v_work;
+    if not public.museum_cleared(v_me, v_hall) then return; end if;
+    insert into public.museum_days (student_id, work, day) values (v_me, v_work, v_day) on conflict do nothing;
+    return;
+  elsif v_item like 'f-%' then
+    select f.work into v_work from public.museum_find_list() f where f.find = v_item;
+    if v_work is null then return; end if;
+    select h.hall into v_hall from public.museum_halls() h where h.work = v_work;
+    if not public.museum_cleared(v_me, v_hall) then return; end if;
+    -- 同一個工坊一天最多 4 件（主要寶物＋小東西＋稀有＋修好的陶罐）
+    select coalesce(sum(m.day_n), 0) into v_cnt from public.museum_finds m join public.museum_find_list() f on f.find = m.find
+     where m.student_id = v_me and f.work = v_work and m.last_day = v_day;
+    if v_cnt >= 4 then return; end if;
+    if v_item = 'f-pot' and (select count(*) from public.museum_finds m where m.student_id = v_me and m.find in ('f-shard1','f-shard2','f-shard3')) < 3 then return; end if;
+    insert into public.museum_finds as m (student_id, find) values (v_me, v_item)
+    on conflict (student_id, find) do update
+      set n = m.n + 1, day_n = case when m.last_day = excluded.last_day then m.day_n + 1 else 1 end, last_day = excluded.last_day;
+    return;
+  else
+    return;
+  end if;
+  insert into public.museum_progress as p (student_id, item) values (v_me, v_item)
+  on conflict (student_id, item) do update set plays = p.plays + 1, updated_at = now();
+end;
+$$;
+
+create or replace function public.museum_me()
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'done',  coalesce((select jsonb_agg(p.item) from public.museum_progress p where p.student_id = public.current_student_id()), '[]'::jsonb),
+    'finds', coalesce((select jsonb_object_agg(m.find, m.n) from public.museum_finds m where m.student_id = public.current_student_id()), '{}'::jsonb),
+    'shelf', coalesce((select s.shelf from public.museum_shelf s where s.student_id = public.current_student_id()), '{}'::jsonb),
+    'today', coalesce((select jsonb_object_agg(d.work, to_char(d.day, 'YYYY-MM-DD')) from public.museum_days d
+                        where d.student_id = public.current_student_id() and d.day = (now() at time zone 'Asia/Taipei')::date), '{}'::jsonb));
+$$;
+
+create or replace function public.museum_shelf_save(p_shelf jsonb)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_me uuid := public.current_student_id();
+  v_ok jsonb;
+begin
+  if v_me is null or jsonb_typeof(p_shelf) <> 'object' then return; end if;
+  -- 只留 s1～s12、而且是自己有的寶物
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into v_ok
+    from jsonb_each_text(p_shelf) as e(k, v)
+   where k ~ '^s([1-9]|1[0-2])$'
+     and exists (select 1 from public.museum_finds m where m.student_id = v_me and m.find = v);
+  insert into public.museum_shelf as s (student_id, shelf) values (v_me, v_ok)
+  on conflict (student_id) do update set shelf = excluded.shelf, updated_at = now();
+end;
+$$;
+
+-- ---------- 時光幣 ----------
+insert into public.park_coin_rates (code, amount, note) values
+  ('museum_table',     5, '時光博物館：動手展台第一次做完'),
+  ('museum_challenge', 3, '時光博物館：挑戰卡第一次過關'),
+  ('museum_line',      5, '時光博物館：時光長廊排好 12、48 件'),
+  ('museum_line_all', 20, '時光博物館：時光長廊 96 件全部排好'),
+  ('museum_find',      3, '時光博物館：工坊每種寶物第一次找到')
+on conflict (code) do nothing;
+
+create or replace function public.museum_coin_sources(p_student uuid)
+returns table (source text, amount int, note text)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select 'museum:' || p.item,
+         case when p.item like 'x-%' then public.park_coin_rate('museum_table')
+              when p.item like 'c-%' then public.park_coin_rate('museum_challenge')
+              when p.item = 't-96' then public.park_coin_rate('museum_line_all')
+              else public.park_coin_rate('museum_line') end,
+         case when p.item like 'x-%' then '時光博物館：動手展台'
+              when p.item like 'c-%' then '時光博物館：挑戰卡'
+              else '時光博物館：時光長廊' end
+    from public.museum_progress p where p.student_id = p_student
+  union all
+  select 'museum:' || m.find, public.park_coin_rate('museum_find'), '時光博物館：工坊找到新寶物'
+    from public.museum_finds m where m.student_id = p_student;
+$$;
+
+-- ---------- 護照勳章 ----------
+insert into public.park_facilities (code, zone, name, status, description, sort)
+values ('time_museum', 'village', '時光博物館', 'open', '八個展廳＝島嶼開拓者八章：拿到的圖鑑卡變展品，過章打開動手展台，考古、工藝坊、沉船打撈每天找寶物布置特展。在樂園地圖上的小島進去（/museum/）。', 11)
+on conflict (code) do update set name = excluded.name, description = excluded.description;
+
+create or replace function public.museum_earned_stamps(p_student uuid)
+returns setof text language sql stable security definer set search_path = public, pg_temp as $$
+  select 'tables' where (select count(*) from public.museum_progress p where p.student_id = p_student and p.item like 'x-%') >= 8
+  union all
+  select 'timeline' where exists (select 1 from public.museum_progress p where p.student_id = p_student and p.item = 't-48')
+  union all
+  select 'dig' where exists (select 1 from public.museum_finds m where m.student_id = p_student and m.find = 'f-pot')
+  union all
+  select 'craft' where (select count(distinct case when m.find like 'f-cloth-%' then 'cloth' else m.find end) from public.museum_finds m
+                         where m.student_id = p_student and (m.find in ('f-basket', 'f-cake') or m.find like 'f-cloth-%')) >= 3
+  union all
+  select 'wreck' where exists (select 1 from public.museum_finds m where m.student_id = p_student and m.find in ('f-bell', 'f-astrolabe'))
+  union all
+  select 'curator' where (select count(*) from jsonb_object_keys(coalesce((select s.shelf from public.museum_shelf s where s.student_id = p_student), '{}'::jsonb))) >= 12;
+$$;
+update public.park_facilities
+   set stamps_fn = 'museum_earned_stamps', coins_fn = 'museum_coin_sources',
+       url = coalesce(url, '/museum/'), url_dev = coalesce(url_dev, '/dev/museum/'), updated_at = now()
+ where code = 'time_museum';
+
+insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rarity) values
+  ('time_museum', 'tables',   '動手展台達人', '八個展廳的動手展台都做完',             'img/stamp/museum-tables.webp',   1, 'collect', 'gold'),
+  ('time_museum', 'timeline', '時光排列師',   '在時光長廊排好 48 件展品',             'img/stamp/museum-timeline.webp', 2, 'collect', 'silver'),
+  ('time_museum', 'dig',      '小小考古學家', '集齊三片繩紋陶片，修好一個陶罐',       'img/stamp/museum-dig.webp',      3, 'clear',   'silver'),
+  ('time_museum', 'craft',    '部落小學徒',   '跟長輩學會編籐籃、搗小米、織布',       'img/stamp/museum-craft.webp',    4, 'clear',   'silver'),
+  ('time_museum', 'wreck',    '深海打撈員',   '從沉船撈到稀有的船鐘或航海星盤',       'img/stamp/museum-wreck.webp',    5, 'egg',     'silver'),
+  ('time_museum', 'curator',  '小小策展人',   '把「我的特展」12 格全部擺滿',          'img/stamp/museum-curator.webp',  6, 'collect', 'gold')
+on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
+  sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
+
+-- ---------- 權限 ----------
+revoke all on function public.museum_halls(), public.museum_find_list(), public.museum_cleared(uuid, text), public.museum_track(text),
+  public.museum_me(), public.museum_shelf_save(jsonb), public.museum_coin_sources(uuid), public.museum_earned_stamps(uuid)
+  from public, anon, authenticated;
+grant execute on function public.museum_track(text), public.museum_me(), public.museum_shelf_save(jsonb) to authenticated;

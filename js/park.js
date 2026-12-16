@@ -65,11 +65,32 @@ function enterLab() {
   }
   location.href = 'lab/';
 }
+// 時光博物館（museum/，2026-12-16）：跟實驗室一樣自己一座島（museum_slot），島嶼開拓者過章點亮展廳
+let museumFac = null;
+function paintMuseumIsle() {
+  const lift = document.querySelector('.museum-isle .lift');
+  if (!lift) return;
+  lift.querySelector('.flag')?.remove();
+  const st = museumFac?.status;
+  if (st === 'trial') lift.insertAdjacentHTML('beforeend', '<span class="flag">試營運</span>');
+  else if (st === 'maintenance') lift.insertAdjacentHTML('beforeend', '<span class="flag maint">維修中</span>');
+}
+function enterMuseum() {
+  const f = museumFac, w = account.current();
+  if (f && w.kind !== 'staff') {
+    if (f.status === 'trial' && f.mine !== true) return showToast('時光博物館還在試營運，目前只開放給試玩班喔！');
+    if (f.status === 'maintenance') return showToast('時光博物館暫停開放，整理好就會重新開門。');
+    if (f.status === 'construction' || f.status === 'hidden') return showToast('時光博物館還在布展，即將開幕！');
+  }
+  location.href = 'museum/';
+}
 async function syncFacilities() {
   const live = await facilityStatus();
   if (!live) return;
   labFac = live.get('time_lab') ?? null;
   paintLabIsle();
+  museumFac = live.get('time_museum') ?? null;
+  paintMuseumIsle();
   for (const f of park.facilities) {
     const l = live.get(f.code);
     if (!l) { f.status = 'hidden'; continue; }
@@ -146,6 +167,13 @@ park.map.slots.forEach((s, i) => {
     b.innerHTML = `<div class="bob"><div class="lift"><div class="foam"></div><img class="art" src="img/l-09.webp" alt=""></div></div><div class="plate"><b>時光實驗室</b><span>互動書・實驗工具</span></div>`;
     b.addEventListener('click', () => { if (!dragged) enterLab(); });
     setTimeout(paintLabIsle, 0);
+  } else if (s.slot === park.map.museum_slot && !z) {
+    // 時光博物館：島嶼開拓者的圖鑑卡變展品、動手展台、考古等工坊（museum/，supabase/park_museum.sql）
+    b.classList.add('pet-isle', 'museum-isle');
+    b.setAttribute('aria-label', '時光博物館');
+    b.innerHTML = `<div class="bob"><div class="lift"><div class="foam"></div><img class="art" src="img/l-museum.webp" alt=""></div></div><div class="plate"><b>時光博物館</b><span>展品・考古・特展</span></div>`;
+    b.addEventListener('click', () => { if (!dragged) enterMuseum(); });
+    setTimeout(paintMuseumIsle, 0);
   } else if (s.slot === park.map.pet_slot && !z) {
     b.classList.add('pet-isle');
     b.setAttribute('aria-label', '寵物島');
@@ -185,6 +213,7 @@ news.init({
   go: (link) => {
     if (link === 'quiz') { location.href = 'quiz/'; return; }
     if (link === 'lab') return enterLab();
+    if (link === 'museum') return enterMuseum();
     if (link === 'repair') return repair.open();
     if (link === 'wear') return traveller.open();
     if (link === 'pet') return pet.open();
