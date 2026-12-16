@@ -1,4 +1,4 @@
--- 寵物運動會留言本（2026-12-16 Chuck：運動會 Beta 先上跑酷，發問卷收集怎麼優化；第 8 題除了選項也能自己寫）
+-- 寵物運動會留言本（2026-12-16 Chuck：運動會 Beta 先上跑酷，發問卷收集怎麼優化；第 8 題除了選項也能自己寫；跳高玩法要改、草原盃先不放，所以第 8 題不列這兩個）
 -- 用樂園共用問卷（park_survey.sql）；套在 park_survey.sql、park_sports_levels.sql 之後。重跑沒關係。
 -- 誰能寫：跑酷過了 2 關以上。facility 掛「樂園活動」（events）。
 
@@ -40,9 +40,8 @@ insert into public.park_surveys (code, facility, kind, title, thanks, reward, st
       "options": [{"id": "skill", "label": "技能有用過", "icon": "💨"}, {"id": "snack", "label": "點心有吃過", "icon": "🍰"},
                   {"id": "both", "label": "兩個都有", "icon": "✨"}, {"id": "neither", "label": "都沒有", "icon": "🤔"}]},
      {"id": "want", "type": "pick", "multi": true, "max": 2, "q": "你最想運動會多什麼？", "goal": "最多點 2 個，再按「好了」",
-      "options": [{"id": "jump", "label": "跳高", "icon": "🦘"}, {"id": "boat", "label": "划龍舟", "icon": "🚣"},
-                  {"id": "frisbee", "label": "接飛盤", "icon": "🥏"}, {"id": "cup", "label": "比賽拿獎盃", "icon": "🏆"},
-                  {"id": "board", "label": "跟同學比排行", "icon": "📊"}, {"id": "more", "label": "更多關卡", "icon": "🗺️"},
+      "options": [{"id": "boat", "label": "划龍舟", "icon": "🚣"},
+                  {"id": "frisbee", "label": "接飛盤", "icon": "🥏"}, {"id": "board", "label": "跟同學比排行", "icon": "📊"}, {"id": "more", "label": "更多關卡", "icon": "🗺️"},
                   {"id": "wear", "label": "幫夥伴穿運動服", "icon": "👕"}, {"id": "own", "label": "我有別的想法", "icon": "✏️", "write": 30}]},
      {"id": "say", "type": "text", "q": "還有什麼想跟運動會說的嗎？", "goal": "可以打字，也可以跳過", "max": 100, "optional": true}
    ]$j$::jsonb)
