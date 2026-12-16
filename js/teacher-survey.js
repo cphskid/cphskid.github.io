@@ -134,7 +134,12 @@ async function paintOne(host) {
     const vals = rows.map((r) => r.answers?.[q.id]).filter((v) => v !== undefined && v !== null);
     let body = '';
     if (q.type === 'face') body = bars([5, 4, 3, 2, 1].map((v) => [FACE[v], vals.filter((x) => Number(x) === v).length]), vals.length);
-    else if (q.type === 'pick') body = bars(count(q.multi ? vals.flat() : vals).map(([k, c]) => [label(k), c]), vals.length);
+    else if (q.type === 'pick') {
+      body = bars(count(q.multi ? vals.flat() : vals).map(([k, c]) => [label(k), c]), vals.length);
+      // 選「自己寫」的選項時孩子寫的字（answers['<題目>_w']）
+      const ws = rows.filter((r) => r.answers?.[q.id + '_w']);
+      if (ws.length) body += `<h4>自己寫的（${ws.length}）</h4><ul class="sv-ws">${ws.map((r) => `<li><b>${esc(r.answers[q.id + '_w'])}</b> <small>${esc(r.nickname)}</small></li>`).join('')}</ul>`;
+    }
     else if (q.type === 'yesno') {
       const yes = vals.filter((v) => v === true || Array.isArray(v));
       body = bars([['有', yes.length], ['沒有', vals.filter((v) => v === false).length]], vals.length);
@@ -266,7 +271,8 @@ function csv(d, rows, label, from, to) {
     if (v === undefined || v === null) return '';
     if (q.type === 'face') return FACE[v] ?? v;
     if (q.type === 'yesno') return v === false ? '沒有' : Array.isArray(v) ? `有：${v.map(label).join('、')}` : '有';
-    return Array.isArray(v) ? v.map(label).join('、') : label(v);
+    const w = r.answers?.[q.id + '_w'];
+    return (Array.isArray(v) ? v.map(label).join('、') : label(v)) + (w ? `（自己寫：${w}）` : '');
   };
   const head = ['日期', '時間', '暱稱', '班級', '年級', '裝置', '秒數', ...qs.map((q) => q.q), '分類', '狀態', '備註'];
   const lines = [head, ...rows.map((r) => [r.day, hm(r.at), r.nickname, r.class_name || r.class, r.grade ?? '', devOf(r.device), r.secs ?? '',
