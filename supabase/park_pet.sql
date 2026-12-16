@@ -227,13 +227,63 @@ insert into public.park_pet_items (code, kind, name, icon, xp, facility, sort, b
 on conflict (code) do update
   set kind = excluded.kind, name = excluded.name, icon = excluded.icon, xp = excluded.xp, sort = excluded.sort, buff = excluded.buff;
 
--- 裝飾過的點心（-deco 3 小時）、裝飾時加了配料（-gold 4 小時）；圖跟原本的點心共用，畫面加角標
+-- 食譜（2026-12-16 第一批新食譜，孩子 #150 想要食譜多一些）：烤點心爐照這張表扣材料。
+-- hours＝直接拿的效果時數；裝飾 +1、加配料 +2。稀有魚（大鯉魚、夜光魚）做的點心比較難得，效果 3 小時起。
+-- code 只能 bake-小寫字母（食材攤收購價、前端角標都靠這個格式）。
+create table if not exists public.park_pet_recipes (
+  code  text primary key check (code ~ '^bake-[a-z]+$'),
+  name  text not null,
+  icon  text not null default '🧁',
+  need  text[] not null,
+  buff  text not null,
+  hours int  not null default 2 check (hours between 1 and 6),
+  xp    int  not null default 6,
+  sort  int  not null default 0
+);
+alter table public.park_pet_recipes enable row level security;
+revoke all on public.park_pet_recipes from public, anon, authenticated;
+insert into public.park_pet_recipes (code, name, icon, need, buff, hours, xp, sort) values
+  ('bake-orange',    '橘子小蛋糕',   '🧁', '{fruit-orange,fruit-orange}', 'run',   2, 6, 50),
+  ('bake-apple',     '蘋果派',       '🥧', '{fruit-apple,fruit-apple}',   'jump',  2, 6, 51),
+  ('bake-mango',     '芒果布丁',     '🍮', '{fruit-mango,fruit-mango}',   'happy', 2, 6, 52),
+  ('bake-fish',      '鮮魚餅乾',     '🍘', '{fish-s,fish-s}',             'swim',  2, 6, 53),
+  ('bake-tart',      '橘子蘋果塔',   '🥧', '{fruit-orange,fruit-apple}',  'run',   2, 6, 54),
+  ('bake-tropic',    '熱帶水果蛋糕', '🧁', '{fruit-orange,fruit-mango}',  'happy', 2, 6, 55),
+  ('bake-mangopie',  '芒果蘋果派',   '🥧', '{fruit-mango,fruit-apple}',   'jump',  2, 6, 56),
+  ('bake-seedbar',   '葵花子穀物棒', '🍫', '{seeds,seeds}',               'jump',  2, 6, 57),
+  ('bake-fatfish',   '胖胖魚燒',     '🐟', '{fish-m,fish-m}',             'swim',  2, 7, 58),
+  ('bake-carppie',   '大鯉魚派',     '🥧', '{fish-l,fruit-orange}',       'swim',  3, 9, 59),
+  ('bake-starlight', '夜光星星餅',   '⭐', '{fish-night,seeds}',          'happy', 3, 9, 60)
+on conflict (code) do update set name = excluded.name, icon = excluded.icon, need = excluded.need, buff = excluded.buff,
+  hours = excluded.hours, xp = excluded.xp, sort = excluded.sort;
 insert into public.park_pet_items (code, kind, name, icon, xp, facility, sort, buff, buff_hours)
-select b.code || v.suf, 'special', v.pre || b.name, b.icon, b.xp + v.xp, null, b.sort * 10 + v.n, b.buff, v.h
-  from (values ('bake-orange', '橘子小蛋糕', '🧁', 6, 50, 'run'), ('bake-apple', '蘋果派', '🥧', 6, 51, 'jump'),
-               ('bake-mango', '芒果布丁', '🍮', 6, 52, 'happy'), ('bake-fish', '鮮魚餅乾', '🍘', 6, 53, 'swim'))
-       b(code, name, icon, xp, sort, buff),
-       (values ('-deco', '裝飾', 1, 3, 1), ('-gold', '豪華', 2, 4, 2)) v(suf, pre, xp, h, n)
+select r.code, 'special', r.name, r.icon, r.xp, null, r.sort, r.buff, r.hours from public.park_pet_recipes r
+on conflict (code) do update
+  set kind = excluded.kind, name = excluded.name, icon = excluded.icon, xp = excluded.xp, sort = excluded.sort,
+      buff = excluded.buff, buff_hours = excluded.buff_hours;
+
+-- 做過哪些食譜（烤點心爐的「食譜書」打勾、全部做過拿「小烘焙師」勳章）
+create table if not exists public.park_pet_baked (
+  student_id uuid not null references public.students(id) on delete cascade,
+  recipe     text not null references public.park_pet_recipes(code) on update cascade on delete cascade,
+  n          int  not null default 1,
+  first_at   timestamptz not null default now(),
+  primary key (student_id, recipe)
+);
+alter table public.park_pet_baked enable row level security;
+revoke all on public.park_pet_baked from public, anon, authenticated;
+-- 以前烤過的：背包裡出現過這種點心就算（背包的列用完也不刪，只是 qty 變 0；點心只有烤點心爐做得出來）
+insert into public.park_pet_baked (student_id, recipe, n, first_at)
+select v.student_id, r.code, 1, now()
+  from public.park_pet_inventory v join public.park_pet_recipes r on regexp_replace(v.item, '-(deco|gold)$', '') = r.code
+ group by v.student_id, r.code
+on conflict do nothing;
+
+-- 裝飾過的點心（-deco 多 1 小時）、裝飾時加了配料（-gold 多 2 小時）；圖跟原本的點心共用，畫面加角標
+insert into public.park_pet_items (code, kind, name, icon, xp, facility, sort, buff, buff_hours)
+select b.code || v.suf, 'special', v.pre || b.name, b.icon, b.xp + v.xp, null, b.sort * 10 + v.n, b.buff, b.hours + v.h
+  from public.park_pet_recipes b,
+       (values ('-deco', '裝飾', 1, 1, 1), ('-gold', '豪華', 2, 2, 2)) v(suf, pre, xp, h, n)
 on conflict (code) do update
   set kind = excluded.kind, name = excluded.name, icon = excluded.icon, xp = excluded.xp, sort = excluded.sort,
       buff = excluded.buff, buff_hours = excluded.buff_hours;
@@ -499,6 +549,9 @@ returns jsonb language sql stable security definer set search_path = public, pg_
     'clears', public.park_pet_clears(p_student),
     'unlock_at', jsonb_build_array(3, 6),
     'bowl', coalesce((select b.portions from public.park_pet_bowl b where b.student_id = p_student), 0),
+    'recipes', (select jsonb_agg(jsonb_build_object('code', r.code, 'need', r.need, 'buff', r.buff, 'hours', r.hours) order by r.sort)
+                  from public.park_pet_recipes r),
+    'baked', coalesce((select jsonb_object_agg(b.recipe, b.n) from public.park_pet_baked b where b.student_id = p_student), '{}'::jsonb),
     'granted', p_granted);
 $$;
 
@@ -976,18 +1029,16 @@ end;
 $$;
 
 -- 烤點心：照食譜用兩樣材料，顧火候顧得好出兩個、不好出一個（不會烤失敗）。
--- p_deco：烤好後有幫它裝飾（-deco，效果 3 小時）；p_top：裝飾時加的配料（食材攤買，-gold，效果 4 小時）
+-- p_deco：烤好後有幫它裝飾（-deco，效果多 1 小時）；p_top：裝飾時加的配料（食材攤買，-gold，效果多 2 小時）
+-- 材料照 park_pet_recipes；第一次做的食譜記進 park_pet_baked（回傳 first），全部做過蓋小烘焙師勳章（回傳 medal）
 drop function if exists public.park_pet_bake(text, boolean);
 create or replace function public.park_pet_bake(p_recipe text, p_good boolean, p_deco boolean default false, p_top text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_me uuid := public.current_student_id(); v_need text[]; v_k text; v_left int; v_n int := case when p_good then 2 else 1 end;
-        v_item text := p_recipe;
+        v_item text := p_recipe; v_new boolean; v_medal boolean;
 begin
   if v_me is null then raise exception '請先登入學生帳號'; end if;
-  v_need := case p_recipe when 'bake-orange' then array['fruit-orange', 'fruit-orange']
-                          when 'bake-apple'  then array['fruit-apple', 'fruit-apple']
-                          when 'bake-mango'  then array['fruit-mango', 'fruit-mango']
-                          when 'bake-fish'   then array['fish-s', 'fish-s'] end;
+  select r.need into v_need from public.park_pet_recipes r where r.code = p_recipe;
   if v_need is null then raise exception '沒有這個食譜'; end if;
   if not exists (select 1 from public.park_isle i, jsonb_array_elements(coalesce(i.layout -> 'items', '[]'::jsonb)) e
                   where i.student_id = v_me and e ->> 0 = 'oven') then
@@ -1009,9 +1060,27 @@ begin
     v_item := p_recipe || '-deco';
   end if;
   perform public.park_pet_give(v_me, v_item, v_n);
-  return public.park_pet_state(v_me) || jsonb_build_object('did', 'bake', 'item', v_item, 'n', v_n);
+  insert into public.park_pet_baked as b (student_id, recipe) values (v_me, p_recipe)
+  on conflict (student_id, recipe) do update set n = b.n + 1
+  returning (xmax = 0) into v_new;
+  -- 每道食譜都做過＝小烘焙師勳章（護照「樂園活動」頁）
+  if v_new and (select count(*) from public.park_pet_baked b where b.student_id = v_me) >= (select count(*) from public.park_pet_recipes) then
+    insert into public.park_student_stamps (student_id, facility, stamp) values (v_me, 'events', 'pet-baker')
+    on conflict do nothing returning true into v_medal;
+  end if;
+  return public.park_pet_state(v_me) || jsonb_build_object('did', 'bake', 'item', v_item, 'n', v_n,
+    'first', coalesce(v_new, false), 'medal', coalesce(v_medal, false));
 end;
 $$;
+
+-- 小烘焙師勳章：放在「樂園活動」頁（設施 events，park_board.sql／park_snow.sql 也會建；這裡只補沒有的時候）
+insert into public.park_facilities (code, zone, name, status, description, sort)
+values ('events', 'village', '樂園活動', 'open', '雪橇峰、寵物運動會、大聖誕樹等活動的勳章（不是地圖上的遊戲，老師不用開放）。', 20)
+on conflict (code) do nothing;
+insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rarity) values
+  ('events', 'pet-baker', '小烘焙師', '在寵物島的烤點心爐，把食譜書上的每一道點心都做過一次', 'img/stamp/event-pet-baker.webp', 30, 'collect', 'gold')
+on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
+  sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 
 -- 食材攤收購（2026-11-25）：小遊戲拿到的魚、果子、烤點心可以賣一個換時光幣，一天最多 sell_daily 枚。
 -- 只進錢包、不算冒險值（park_coin_counts）。商店買的點心、每天的飼料不收。
