@@ -13,6 +13,7 @@ import * as playlog from './playlog.js';
 let leave = null;
 import * as snow from './snow.js';
 import { sfx, music, nowMusic } from './audio.js';
+import * as FX from './fx.js';   // 畫面特效強度＋安全上限（齒輪「畫面特效」）
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -185,10 +186,12 @@ export async function openSki({ pet, onClose } = {}) {
     let last = performance.now(), acc = 0, prev = { x: P.x, y: P.y, a: P.a };
     const C = { x: P.x, y: P.y, z: 1 };                 // 鏡頭：平滑跟著，速度越快拉越遠
     const fx = [];                                      // 雪花粒子、速度線
+    const tick = FX.meter();                           // 開場太卡就自動切輕柔
     raf = requestAnimationFrame(step);
 
     function step(now) {
-      acc += Math.min(.1, (now - last) / 1000); last = now;
+      const real = Math.min(.1, (now - last) / 1000); last = now;
+      tick(real); acc += real;
       while (acc >= FIX) {
         if (S.freeze > 0) { S.freeze -= FIX; acc -= FIX; continue; }   // 撞到的瞬間頓一下（打擊感）
         prev = { x: P.x, y: P.y, a: P.a }; if (!S.over) update(FIX); acc -= FIX;
@@ -274,7 +277,7 @@ export async function openSki({ pet, onClose } = {}) {
           o.gone = true;
           const smash = P.mount === 'bear' || P.mount === 'ball' || ab?.[0] === 'rock' || (P.boost > 0 && P.fire);
           shards(o.x, oy, smash ? 14 : 9);
-          if (smash) { sfx('SE-02'); S.freeze = .05; S.shake = .25; S.deliver.push({ x: o.x, y: oy - 60, n: 0, t: .7, text: '碎！', big: true }); }
+          if (smash) { sfx('SE-02'); S.freeze = FX.stop(.05); S.shake = FX.shakeSec(.25); S.deliver.push({ x: o.x, y: oy - 60, n: 0, t: .7, text: '碎！', big: true }); }
           else knock(o.x, oy);
         }
       }
@@ -307,18 +310,19 @@ export async function openSki({ pet, onClose } = {}) {
         S.deliver.push({ x: P.x, y: P.y - 110, n: 0, t: 1.1, text: ['', '後空翻！橘色火焰！', '2 圈！藍色火焰！', `${flips} 圈！彩虹火焰！`][Math.min(3, flips)] }); sfx('SE-20');
       }
     }
-    function tumble() { if (P.stun > 0) return; P.stun = 1; P.boost = 0; P.fire = 0; S.shake = .3; sfx('SE-02'); }
+    function tumble() { if (P.stun > 0) return; P.stun = 1; P.boost = 0; P.fire = 0; S.shake = FX.shakeSec(.3); sfx('SE-02'); }
     // 撞到石頭：頓一下、畫面震、閃白、夥伴被撞飛翻一圈、速度掉一大截
     function knock(x, y) {
       if (P.stun > 0) return;
       if (P.mount && P.mount !== 'ball') P.mount = null;
-      S.freeze = .12; S.shake = .45; S.flash = .15;
+      S.freeze = FX.stop(.12); S.shake = FX.shakeSec(.45); S.flash = FX.flash(.3) ? .15 : 0;
       P.stun = 1.1; P.boost = 0; P.fire = 0; P.vx *= .55;
       P.ground = false; P.knock = true; P.vy = -480; P.hang = 0; P.eagle = 0;
       S.deliver.push({ x, y: y - 70, n: 0, t: .9, text: '砰！', big: true });
       sfx('SE-02');
     }
     function shards(x, y, n) {
+      n = FX.parts(n);
       for (let i = 0; i < n; i++) fx.push({ k: 'shard', x, y, vx: 60 + Math.random() * 380, vy: -200 - Math.random() * 320, t: .8 + Math.random() * .3, r: 5 + Math.random() * 8, rot: Math.random() * 6, vr: (Math.random() - .5) * 18 });
       for (let i = 0; i < 8; i++) fx.push({ k: 'puff', x: x + (Math.random() - .5) * 30, y, vx: (Math.random() - .3) * 260, vy: -100 - Math.random() * 200, t: .5, r: 5 + Math.random() * 6 });
     }
@@ -340,7 +344,7 @@ export async function openSki({ pet, onClose } = {}) {
       g.addColorStop(0, '#22346b'); g.addColorStop(1, '#8fb4e6');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.save();
-      if (S.shake > 0) { S.shake -= fdt; const m = Math.min(1, S.shake * 3) * 14; ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
+      if (S.shake > 0) { S.shake -= fdt; const m = Math.min(1, S.shake * 4) * 2 * FX.shake(6, W); ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
       ctx.scale(C.z, C.z);
       const H0 = H; { const W = VW, H = VH; // 下面都用鏡頭看到的寬高
       // 遠山（視差）
@@ -437,7 +441,7 @@ export async function openSki({ pet, onClose } = {}) {
       ctx.globalAlpha = 1;
       } ctx.restore();
       const W0 = W; { const H = H0, W = W0;
-      if (S.flash > 0) { S.flash -= fdt; ctx.fillStyle = `rgba(255,255,255,${Math.min(.6, S.flash * 4)})`; ctx.fillRect(0, 0, W, H); }
+      if (S.flash > 0) { S.flash -= fdt; ctx.fillStyle = `rgba(255,255,255,${Math.min(FX.LIMIT.flash, S.flash * 2)})`; ctx.fillRect(0, 0, W, H); }
       // 速度線：快的時候畫面上飛過的白線
       if (sp > .08) {
         ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
