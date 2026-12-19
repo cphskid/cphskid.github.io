@@ -9,6 +9,7 @@ import * as auth from './auth.js';
 import * as playlog from './playlog.js';
 import { sfx } from './audio.js';
 import * as boards from './boards.js';
+import * as FX from './fx.js';   // 畫面特效強度＋安全上限（齒輪「畫面特效」）
 // 共用活動排行榜（park_board.sql）：每張圖一個週榜，id＝'sports-'＋地圖 id
 const boardOf = (mapId) => `sports-${mapId}`;
 // 2026-12-15 Chuck：正式站先只開跑酷（Beta 測試中），跳高、草原盃、龍舟、接飛盤先不放；測試站（/dev/）照樣全部能玩
@@ -586,12 +587,13 @@ function play(map, players, onEnd, onQuit = null) {
     addEventListener('keydown', onKey); keyOff = () => { removeEventListener('keydown', onKey); removeEventListener('pointerup', onUp); };
 
     // ---- 打擊感小工具 ----
-    const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* iPhone 不支援震動 */ } };
+    const buzz = (ms) => FX.buzz(ms);   // 輕柔模式不震；iPhone 本來就不支援
+    const tick = FX.meter();           // 開場太卡就自動切輕柔
     const pop = (text, color = '#ffe066', big = 1) => pops.push({ text, color, big, life: 0.9 });
-    const burst = (x, y, n, color, spd = 160, kind = 'dot') => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = spd * rnd(0.4, 1); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.4, life: rnd(0.4, 0.8), c: color, r: rnd(3, 7), kind }); } };
+    const burst = (x, y, n, color, spd = 160, kind = 'dot') => { n = FX.parts(n); for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = spd * rnd(0.4, 1); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.4, life: rnd(0.4, 0.8), c: color, r: rnd(3, 7), kind }); } };
     const goodMove = (perfect, label) => {
       P.combo++; P.best = Math.max(P.best, P.combo);
-      if (perfect) { stop = 0.06; P.boost = Math.max(P.boost, sk.g === 'jump' && label === '完美跳躍！' ? sk.perfBoost : 0.5); sfx('SE-209'); buzz(15); pop(label || '完美！', '#ffe066', 1.1); flash = 0.12; burst(view.cx, view.py - view.petH * 0.6, 14, '#ffd23f', 220, 'star'); }
+      if (perfect) { stop = FX.stop(0.06); P.boost = Math.max(P.boost, sk.g === 'jump' && label === '完美跳躍！' ? sk.perfBoost : 0.5); sfx('SE-209'); buzz(15); pop(label || '完美！', '#ffe066', 1.1); flash = FX.flash(0.3) / 2.5; burst(view.cx, view.py - view.petH * 0.6, 14, '#ffd23f', 220, 'star'); }
       if (sk.g === 'run' && P.combo % sk.dashN === 0) skillFx(`${spName}衝刺！`, () => { P.dash = sk.dashT; });
       if (P.combo > 0 && P.combo % 5 === 0) { pop(`連續 ${P.combo} 個！`, '#7be36a', 1.2); sfx('SE-214'); P.boost = Math.max(P.boost, 1.2); }
     };
@@ -600,13 +602,13 @@ function play(map, players, onEnd, onQuit = null) {
     const hit = (why, o) => {
       if (P.inv > 0) return;
       if (sk.g === 'swim' && P.smash <= 0) {   // 力氣型：撞飛障礙，不跌倒
-        P.smash = sk.smashCd; P.v *= 0.8; P.combo++; P.best = Math.max(P.best, P.combo); stop = 0.08; shake = 9;
+        P.smash = sk.smashCd; P.v *= 0.8; P.combo++; P.best = Math.max(P.best, P.combo); stop = FX.stop(0.08); shake = FX.shake(9, W);
         if (o) { o.fly = 0.001; o.flyX = (Math.random() < 0.5 ? -1 : 1); }
         skillFx(`${spName}大力撞！`); return;
       }
       if (P.shield) { P.shield = false; P.inv = 0.8; pop('保護泡泡擋住了！', '#9fe0ff'); sfx('SE-215'); burst(view.cx, view.py - view.petH * 0.5, 16, '#bfeaff', 200); return; }
       P.hits++; P.stun = 0.7; P.inv = 1.2; P.v *= 0.3; P.boost = 0; P.combo = 0; P.jt = -1; P.dt = -1;
-      stop = 0.09; shake = 12; sfx('SE-210'); buzz(70); pop(why, '#fff', 1); burst(view.cx, view.py - 10, 12, '#d9b38c', 180);
+      stop = FX.stop(0.09); shake = FX.shake(12, W); sfx('SE-210'); buzz(70); pop(why, '#fff', 1); burst(view.cx, view.py - 10, 12, '#d9b38c', 180);
       setGoal('撞到了！看清楚再閃');
     };
 
@@ -653,7 +655,7 @@ function play(map, players, onEnd, onQuit = null) {
       for (const o of course) if (o.k === 'c' && !o.near && !o.done && o.x - P.x < 0.3 && Math.abs(o.lane - P.lane) >= 1 && Math.abs(o.lane - P.lf) < 1.4 && P.t - P.laneAt < 0.35) { o.near = true; goodMove(true, '好險！'); }
       for (const o of course) if (o.k === 'c' && !o.cnt && !o.near && P.x - o.x > 0.6 && Math.abs(o.lane - P.lane) >= 1) { o.cnt = true; }
       P.tr += dt; if (P.tr >= 0.2) { P.tr -= 0.2; P.trace.push(Math.round(Math.min(L, P.x) * 10)); }
-      if (P.x >= L) { P.done = P.t; P.trace.push(L * 10); slow = 0.9; sfx('SE-216'); buzz([30, 60, 30, 60, 30]); burst(view.cx, view.py - view.petH, 30, '#ffe066', 260, 'star'); }
+      if (P.x >= L) { P.done = P.t; P.trace.push(L * 10); slow = FX.slow(0.9); sfx('SE-216'); buzz([30, 60, 30, 60, 30]); burst(view.cx, view.py - view.petH, 30, '#ffe066', 260, 'star'); }
       // 左下提示跟著前面最近的障礙走
       if (P.stun <= 0) {
         const ah = course.find((o) => !o.done && o.x - P.x > 0 && o.x - P.x < 16 && Math.abs(o.lane - P.lane) < 0.5 && 'hacp'.includes(o.k) && teach.includes(o.k));
@@ -665,6 +667,7 @@ function play(map, players, onEnd, onQuit = null) {
 
     function step(now) {
       const real = Math.min(0.05, (now - last) / 1000); last = now;
+      tick(real);
       let dt = real;
       if (stop > 0) { stop -= real; dt = 0; }
       if (slow > 0) { slow -= real; dt *= 0.3; }
@@ -676,7 +679,7 @@ function play(map, players, onEnd, onQuit = null) {
       for (const p of pops) p.life -= real;
       while (pops.length && pops[0].life <= 0) pops.shift();
       for (const k in tutor) if (tutor[k].t > 0) tutor[k].t -= real;
-      shake *= Math.pow(0.001, real); flash = Math.max(0, flash - real);
+      shake *= Math.pow(FX.SHAKE_DECAY, real); flash = Math.max(0, flash - real);
       draw(real);
       if (P.done && endT > 2.2) {
         const row = [{ p: players[0], score: Math.round(P.done * 100) }, ...rivals.map((r) => ({ p: r.p, score: Math.round(r.time * 100) }))].sort((a, b) => a.score - b.score);

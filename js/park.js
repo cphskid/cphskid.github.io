@@ -16,6 +16,7 @@ import * as snd from './audio.js';
 import * as playlog from './playlog.js';
 import { settle, warm } from './warm.js';
 import { mark } from './perf.js';
+import * as FX from './fx.js';
 import './sw-register.js';
 import './fireworks.js';
 
@@ -918,6 +919,20 @@ function paintFwBtn() {
   b.querySelector('b').textContent = FW.off() ? '煙火：關' : '煙火：開';
   b.setAttribute('aria-pressed', String(!FW.off()));
 }
+// 畫面特效（js/fx.js）：標準＝遊戲裡會震、會閃、最後一擊慢動作；輕柔＝不震不閃，手感（頓一下、音效）照留
+const FX_LABEL = { full: '畫面特效：標準', calm: '畫面特效：輕柔' };
+function paintFxBtn() {
+  const b = $('#fx-btn');
+  if (!b) return;
+  b.querySelector('b').textContent = FX_LABEL[FX.mode()];
+  b.setAttribute('aria-pressed', String(FX.mode() === 'full'));
+}
+$('#fx-btn')?.addEventListener('click', () => {
+  FX.setMode(FX.calm() ? 'full' : 'calm'); paintFxBtn();
+  showToast(FX.calm() ? '換成輕柔：遊戲裡畫面不會震、不會閃。' : '換成標準：撞到、打中時畫面會震一下、閃一下。');
+});
+addEventListener('park:fx', paintFxBtn);
+paintFxBtn();
 $('#fw-btn')?.addEventListener('click', () => {
   FW.setOff(!FW.off()); paintFwBtn();
   if (!FW.off()) FW.launch(null, null, { gain: 0.6 });
@@ -1066,7 +1081,7 @@ gearBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   gearMenu.hidden = !gearMenu.hidden;
   gearBtn.setAttribute('aria-expanded', String(!gearMenu.hidden));
-  paintDock(); paintFwBtn();
+  paintDock(); paintFwBtn(); paintFxBtn();
 });
 fbBtn.addEventListener('click', closeGear);
 // 換音樂：大廳只有一首聽久會膩，讓小朋友自己挑（存在這台裝置）
