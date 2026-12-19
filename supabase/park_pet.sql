@@ -262,6 +262,47 @@ on conflict (code) do update
   set kind = excluded.kind, name = excluded.name, icon = excluded.icon, xp = excluded.xp, sort = excluded.sort,
       buff = excluded.buff, buff_hours = excluded.buff_hours;
 
+-- 時光食譜（2026-12-19 第二批）：在別的設施學會一件事才解鎖。unlock：'lab:<實驗室進度>'（lab_progress.item）或
+-- 'isle:<開拓者勳章代碼>'（island_earned_stamps，就是過了那一章）；null＝第一批，一開始就能做。
+-- 畫面不標科目：hint 只說去哪裡、做什麼。
+alter table public.park_pet_recipes add column if not exists unlock text;
+alter table public.park_pet_recipes add column if not exists hint text;
+insert into public.park_pet_recipes (code, name, icon, need, buff, hours, xp, sort, unlock, hint) values
+  ('bake-syrup',     '金黃糖漿鬆餅', '🥞', '{fruit-apple,seeds}',                   'run',   3, 9, 70, 'lab:x-sugar',      '去時光實驗室做「糖去哪了」'),
+  ('bake-jelly',     '變色果凍',     '🍮', '{fruit-orange,fruit-apple,fruit-mango}', 'happy', 3, 9, 71, 'lab:x-cabbage',    '去時光實驗室做「紫色高麗菜汁」'),
+  ('bake-seedmix',   '種子綜合棒',   '🍫', '{seeds,seeds,fruit-mango}',             'jump',  3, 9, 72, 'lab:x-pond',       '去時光實驗室做「水生植物」'),
+  ('bake-mochi',     '小米麻糬',     '🍡', '{seeds,fruit-orange}',                  'jump',  3, 9, 73, 'isle:ch2',         '去島嶼開拓者過「山林與部落」'),
+  ('bake-sugarcake', '蔗糖煎餅',     '🥮', '{fruit-mango,seeds}',                   'swim',  3, 9, 74, 'isle:ch3',         '去島嶼開拓者過「大航海時代」'),
+  ('bake-teacookie', '茶香餅乾',     '🍪', '{fruit-apple,fruit-apple,seeds}',       'run',   3, 9, 75, 'isle:ch6',         '去島嶼開拓者過「開港與鐵路」'),
+  ('bake-mangoice',  '芒果冰',       '🍧', '{fruit-mango,fruit-mango,fruit-orange}', 'happy', 3, 9, 76, 'isle:v-village',   '去島嶼開拓者的現在篇，讓漁村開張')
+on conflict (code) do update set name = excluded.name, icon = excluded.icon, need = excluded.need, buff = excluded.buff,
+  hours = excluded.hours, xp = excluded.xp, sort = excluded.sort, unlock = excluded.unlock, hint = excluded.hint;
+insert into public.park_pet_items (code, kind, name, icon, xp, facility, sort, buff, buff_hours)
+select r.code, 'special', r.name, r.icon, r.xp, null, r.sort, r.buff, r.hours from public.park_pet_recipes r where r.unlock is not null
+on conflict (code) do update
+  set kind = excluded.kind, name = excluded.name, icon = excluded.icon, xp = excluded.xp, sort = excluded.sort,
+      buff = excluded.buff, buff_hours = excluded.buff_hours;
+-- 學會了沒：開拓者的勳章函式在開拓者的 SQL（island_pioneer.sql），沒有那個函式的資料庫就當還沒學會
+create or replace function public.park_pet_recipe_open(p_student uuid, p_unlock text)
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v boolean;
+begin
+  if p_unlock is null then return true; end if;
+  if p_unlock like 'lab:%' then
+    if to_regclass('public.lab_progress') is null then return false; end if;
+    execute 'select exists (select 1 from public.lab_progress where student_id = $1 and item = $2)' into v using p_student, substr(p_unlock, 5);
+    return v;
+  end if;
+  if p_unlock like 'isle:%' then
+    if to_regprocedure('public.island_earned_stamps(uuid)') is null then return false; end if;
+    execute 'select exists (select 1 from public.island_earned_stamps($1) x where x = $2)' into v using p_student, substr(p_unlock, 6);
+    return v;
+  end if;
+  return false;
+end;
+$$;
+revoke all on function public.park_pet_recipe_open(uuid, text) from public, anon, authenticated;
+
 -- 做過哪些食譜（烤點心爐的「食譜書」打勾、全部做過拿「小烘焙師」勳章）
 create table if not exists public.park_pet_baked (
   student_id uuid not null references public.students(id) on delete cascade,
@@ -549,7 +590,8 @@ returns jsonb language sql stable security definer set search_path = public, pg_
     'clears', public.park_pet_clears(p_student),
     'unlock_at', jsonb_build_array(3, 6),
     'bowl', coalesce((select b.portions from public.park_pet_bowl b where b.student_id = p_student), 0),
-    'recipes', (select jsonb_agg(jsonb_build_object('code', r.code, 'need', r.need, 'buff', r.buff, 'hours', r.hours) order by r.sort)
+    'recipes', (select jsonb_agg(jsonb_build_object('code', r.code, 'need', r.need, 'buff', r.buff, 'hours', r.hours,
+                                                    'time', r.unlock is not null, 'open', public.park_pet_recipe_open(p_student, r.unlock), 'hint', r.hint) order by r.sort)
                   from public.park_pet_recipes r),
     'baked', coalesce((select jsonb_object_agg(b.recipe, b.n) from public.park_pet_baked b where b.student_id = p_student), '{}'::jsonb),
     'granted', p_granted);
@@ -1030,16 +1072,17 @@ $$;
 
 -- 烤點心：照食譜用兩樣材料，顧火候顧得好出兩個、不好出一個（不會烤失敗）。
 -- p_deco：烤好後有幫它裝飾（-deco，效果多 1 小時）；p_top：裝飾時加的配料（食材攤買，-gold，效果多 2 小時）
--- 材料照 park_pet_recipes；第一次做的食譜記進 park_pet_baked（回傳 first），全部做過蓋小烘焙師勳章（回傳 medal）
+-- 材料照 park_pet_recipes（時光食譜要先解鎖）；第一次做的食譜記進 park_pet_baked（回傳 first），一批都做過蓋勳章（回傳 medal＝勳章代碼）
 drop function if exists public.park_pet_bake(text, boolean);
 create or replace function public.park_pet_bake(p_recipe text, p_good boolean, p_deco boolean default false, p_top text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_me uuid := public.current_student_id(); v_need text[]; v_k text; v_left int; v_n int := case when p_good then 2 else 1 end;
-        v_item text := p_recipe; v_new boolean; v_medal boolean;
+        v_item text := p_recipe; v_new boolean; v_medal boolean; v_unlock text; v_chef boolean;
 begin
   if v_me is null then raise exception '請先登入學生帳號'; end if;
-  select r.need into v_need from public.park_pet_recipes r where r.code = p_recipe;
+  select r.need, r.unlock into v_need, v_unlock from public.park_pet_recipes r where r.code = p_recipe;
   if v_need is null then raise exception '沒有這個食譜'; end if;
+  if not public.park_pet_recipe_open(v_me, v_unlock) then raise exception '這道時光食譜還沒解鎖'; end if;
   if not exists (select 1 from public.park_isle i, jsonb_array_elements(coalesce(i.layout -> 'items', '[]'::jsonb)) e
                   where i.student_id = v_me and e ->> 0 = 'oven') then
     raise exception '先把烤點心爐擺到島上'; end if;
@@ -1063,13 +1106,16 @@ begin
   insert into public.park_pet_baked as b (student_id, recipe) values (v_me, p_recipe)
   on conflict (student_id, recipe) do update set n = b.n + 1
   returning (xmax = 0) into v_new;
-  -- 每道食譜都做過＝小烘焙師勳章（護照「樂園活動」頁）
-  if v_new and (select count(*) from public.park_pet_baked b where b.student_id = v_me) >= (select count(*) from public.park_pet_recipes) then
-    insert into public.park_student_stamps (student_id, facility, stamp) values (v_me, 'events', 'pet-baker')
+  -- 第一批 11 道都做過＝小烘焙師；時光食譜 7 道都做過＝時光小廚師（護照「樂園活動」頁）
+  if v_new and (select count(*) from public.park_pet_baked b join public.park_pet_recipes r on r.code = b.recipe
+                 where b.student_id = v_me and (r.unlock is null) = (v_unlock is null))
+             >= (select count(*) from public.park_pet_recipes r where (r.unlock is null) = (v_unlock is null)) then
+    insert into public.park_student_stamps (student_id, facility, stamp)
+    values (v_me, 'events', case when v_unlock is null then 'pet-baker' else 'pet-timechef' end)
     on conflict do nothing returning true into v_medal;
   end if;
   return public.park_pet_state(v_me) || jsonb_build_object('did', 'bake', 'item', v_item, 'n', v_n,
-    'first', coalesce(v_new, false), 'medal', coalesce(v_medal, false));
+    'first', coalesce(v_new, false), 'medal', case when coalesce(v_medal, false) then case when v_unlock is null then 'pet-baker' else 'pet-timechef' end end);
 end;
 $$;
 
@@ -1078,7 +1124,8 @@ insert into public.park_facilities (code, zone, name, status, description, sort)
 values ('events', 'village', '樂園活動', 'open', '雪橇峰、寵物運動會、大聖誕樹等活動的勳章（不是地圖上的遊戲，老師不用開放）。', 20)
 on conflict (code) do nothing;
 insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rarity) values
-  ('events', 'pet-baker', '小烘焙師', '在寵物島的烤點心爐，把食譜書上的每一道點心都做過一次', 'img/stamp/event-pet-baker.webp', 30, 'collect', 'gold')
+  ('events', 'pet-baker', '小烘焙師', '在寵物島的烤點心爐，把食譜書上的 11 道點心都做過一次', 'img/stamp/event-pet-baker.webp', 30, 'collect', 'gold'),
+  ('events', 'pet-timechef', '時光小廚師', '把食譜書「時光食譜」那一頁的 7 道點心都做過一次', 'img/stamp/event-pet-timechef.webp', 31, 'collect', 'rainbow')
 on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
   sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 

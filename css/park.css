@@ -2084,6 +2084,35 @@ aside.care .buff small{display:block;font-weight:700;color:#8a6a4a;font-size:12p
 .pb-book .pw-bar i{background:linear-gradient(90deg,#ffd27a,#ff9a3c)}
 .pb-book small{grid-column:1/-1;font:700 12px/1.3 var(--f-body);color:#8a6a4a}
 .pg-got .pb-first,.pg-got .pb-medal{display:block;margin-top:4px;font-weight:900;color:#c0561e}
+.pb-book.pb-time{margin-top:14px;background:#eef6ff;border-color:#9ac7e8}
+.pb-book.pb-time span{color:#2f6f9e}
+.pb-book.pb-time .pw-bar i{background:linear-gradient(90deg,#9fd8ff,#5a9ee0)}
+.pb-r.time{border-color:#9ac7e8}
+.pb-r.lock{cursor:pointer;background:#f3f6f8;border-color:#c9d3da;border-style:dashed}
+.pb-r.lock b,.pb-r.lock .bf{color:#7a8894}
+.pb-r .pb-how{color:#2f6f9e;font-weight:800}
+/* 時光食譜烤之前的小互動 */
+.pp-stage{position:relative;min-height:min(40dvh,300px);border-radius:16px;background:radial-gradient(circle at 50% 70%,#e9f6ff,#cfe6f5 60%,#b6d6ea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px}
+.pp-cup{position:relative;width:130px;height:150px;border:6px solid #fff;border-top:none;border-radius:0 0 26px 26px;background:rgba(255,255,255,.25);overflow:hidden}
+.pp-water{--gold:0;position:absolute;inset:30% 0 0;background:color-mix(in srgb,#ffc93c calc(var(--gold)*100%),#7cc4ef);transition:background .8s}
+.pp-steam{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:28px;font-style:normal;opacity:.8;animation:wig 1.6s ease-in-out infinite}
+.pp-tray{display:flex;gap:14px}
+.pp-cube{width:48px;height:48px;border-radius:8px;background:#fff;border:3px solid #d6ccb2;box-shadow:inset -6px -6px 0 #efe9dc;cursor:pointer;transition:transform .5s,opacity .5s}
+.pp-cube.in{transform:translateY(-90px) scale(.3);opacity:0}
+.pp-jelly{width:150px;height:130px;border-radius:24px 24px 40px 40px;background:#7a4fa6;box-shadow:inset 0 -14px 0 rgba(0,0,0,.12);transition:background 1s}
+.pp-jelly[data-step="1"]{background:linear-gradient(#e2457f 45%,#7a4fa6 55%)}
+.pp-jelly[data-step="2"]{background:#e2457f}
+.pp-lemon{font-size:44px;background:#fff8c8;border:3px solid #e0c24a;border-radius:50%;width:76px;height:76px;cursor:pointer}
+.pp-things{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pp-things .pf-chip.on{outline:3px solid var(--gold)}
+.pp-things .pf-chip:disabled{opacity:.35}
+.pp-bins{display:grid;grid-template-columns:repeat(4,minmax(70px,1fr));gap:8px;width:100%;max-width:480px}
+.pp-bin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:3px dashed #9ac7e8;background:#fff;cursor:pointer;font-family:var(--f-body)}
+.pp-bin b{font:900 15px/1 var(--f-body);color:var(--ink)}
+.pp-bin span{font-size:28px;min-height:32px}
+.pp-story{display:flex;align-items:center;gap:14px;max-width:520px;background:#fff;border-radius:16px;padding:14px;border:3px solid #f0c890}
+.pp-story img{width:84px;height:84px;object-fit:contain}
+.pp-story p{margin:0;font:700 15px/1.5 var(--f-body);color:var(--ink)}
 .pb-r:not(.lack):hover{border-color:var(--gold)}
 .pb-stage{position:relative;height:min(36dvh,280px);border-radius:16px;background:radial-gradient(circle at 50% 70%,#ffe2b5,#f7d2a0 60%,#e8b98a);display:grid;place-items:center}
 .pb-stage .oven{height:88%;width:auto}
