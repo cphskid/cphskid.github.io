@@ -95,6 +95,9 @@ insert into public.park_pet_inventory (student_id, item, qty) values ('e7100000-
   on conflict (student_id, item) do update set qty = excluded.qty;
 update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;
 select test_ok(not (public.park_pet_bake('bake-seedbar', false) ->> 'medal')::boolean, '再做一次不會再給一次');
+\echo '── 時光食譜'
+select test_denied($$select public.park_pet_bake('bake-syrup', true)$$, '時光食譜沒解鎖不能烤');
+select test_ok((select (x ->> 'open')::boolean from jsonb_array_elements(public.park_pet_state('e7100000-0000-0000-0000-000000000012') -> 'recipes') x where x ->> 'code' = 'bake-tart'), '第一批一開始就開');
 select test_ok((public.park_pet_bait() ->> 'bait')::int = 5, '用魚餌');
 select test_denied($$select public.park_pet_bait()$$, '魚餌用完了');
 reset role; update public.park_pet_trees set last_water = last_water - 1, grow = 0 where student_id = 'e7100000-0000-0000-0000-000000000012'; update public.park_pet_game_log set last_at = now() - interval '5 seconds'; set role authenticated;

@@ -85,6 +85,7 @@ const POSE = { normal: 'idle', happy: 'cheer', hungry: 'hungry', angry: 'angry',
 const FOOD_IMG = new Set(['kibble', 'rice-ball', 'magic-fruit', 'apple', 'carrot', 'seeds', 'biscuit', 'fish', 'mooncake', 'pumpkin-pie', 'candy', 'bat-cookie',
   'fish-s', 'fish-m', 'fish-l', 'fish-night', 'fruit-orange', 'fruit-apple', 'fruit-mango', 'bake-orange', 'bake-apple', 'bake-mango', 'bake-fish',
   'bake-tart', 'bake-tropic', 'bake-mangopie', 'bake-seedbar', 'bake-fatfish', 'bake-carppie', 'bake-starlight',
+  'bake-syrup', 'bake-jelly', 'bake-seedmix', 'bake-mochi', 'bake-sugarcake', 'bake-teacookie', 'bake-mangoice',
   'cook-honey', 'cook-cream', 'cook-choco', 'cook-bait', 'cook-fert']);           // 有 PT-10 圖的道具，其他先用表情符號
 // 裝飾過（-deco）、豪華（-gold）的點心跟原本的共用一張圖，加一個角標
 const foodBase = (code) => String(code ?? '').replace(/-(deco|gold)$/, '');
