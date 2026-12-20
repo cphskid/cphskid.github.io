@@ -262,6 +262,7 @@ button.pan:focus-visible{filter:drop-shadow(0 0 0 4px #ffd66e) drop-shadow(0 8px
 .msg.ok{color:#2f7a1c}
 .tip{margin:12px 0 0;font:500 15px/1.6 var(--f-body);color:#8a6a4a}
 .link{margin-top:10px;padding:4px 0;border:0;background:none;font:700 17px/1 var(--f-body);color:var(--wood);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+a.link{display:inline-block;margin-right:22px}
 .card .btn.small{font:900 18px/1 var(--f-body);padding:12px 22px 13px;border-width:3px;box-shadow:inset 0 2px 0 rgba(255,255,255,.9),0 4px 0 var(--wood)}
 .card .btn.small:hover,.card .btn.small:focus-visible{transform:translateY(-2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),0 6px 0 var(--wood),0 0 0 4px rgba(255,214,110,.7)}
 .card .btn:disabled{opacity:.6;cursor:wait}
