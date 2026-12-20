@@ -237,7 +237,7 @@ export const admin = {
   removeBannedWord: (word) => call('admin_remove_banned_word', { p_word: word }),
   flaggedNicknames: () => call('admin_flagged_nicknames'),
   guardians:      () => call('park_admin_guardians'),                       // 哪個孩子綁了哪個家長
-  staffReset:     (id, days = 7) => call('park_admin_staff_reset', { p_user: id, p_days: days }),   // 寄「登入並設新密碼」連結（park_staff_reset.sql）
+  staffReset:     (id, days = 7) => call('park_admin_staff_reset', { p_user: id, p_days: days }),   // 寄「設定新密碼」連結（park_staff_reset.sql）
   activity:       (days = 7) => call('park_admin_activity', { p_days: days }),   // 全站動態
   insights:       (days = 14) => call('park_admin_insights', { p_days: days }),  // 要改善的地方
   lounge:         () => call('park_lounge_admin'),                          // 公共交誼廳這週的同伴圈
@@ -468,7 +468,7 @@ export const forgot = {
   info:  (token) => call('park_reset_info', { p_token: token }),
   reset: (token, pw) => call('park_reset_with_token', { p_token: token, p_password: pw }),
 };
-// 老師／家長忘記密碼：寄「登入並設新密碼」連結到自己的 email（supabase/park_staff_reset.sql，不說帳號存不存在）
+// 老師／家長忘記密碼：寄「設定新密碼」連結到自己的 email（supabase/park_staff_reset.sql，不說帳號存不存在）
 export const staffForgot = (email) => call('park_staff_forgot', { p_email: email.trim() });
 export const parent = {
   me:          () => parentcall('park_parent_me'),

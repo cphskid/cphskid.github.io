@@ -705,3 +705,5 @@ tr.old td{opacity:.6}
 /* 登入頁「忘記密碼？」「‹ 回登入」：文字連結樣式的按鈕 */
 .form .link{justify-self:start;margin-top:2px;padding:4px 0;border:0;background:none;font:700 16px/1.2 var(--f-body);color:var(--wood-2);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .pwnote{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:#fff3c4;border:2px solid var(--gold)}
+/* 沒登入（登入、忘記密碼、設定新密碼）時頁籤、頁首按鈕要真的藏起來：.tabs/.ghost 的 display 會蓋掉 hidden */
+#tabs[hidden],#hero[hidden],#who[hidden],#logout[hidden],#help[hidden],#mailbox[hidden]{display:none!important}
