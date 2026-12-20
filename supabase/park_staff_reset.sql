@@ -1,11 +1,11 @@
--- 老師／家長（大人）忘記密碼：寄一條「登入並設新密碼」連結
+-- 老師／家長（大人）忘記密碼：寄一條「設定新密碼」連結
 --
 -- 為什麼不用 Supabase 內建的重設信：
 --   1. 專案沒設自訂 SMTP，內建信只寄得到 Supabase 專案成員；
 --   2. 內建連結有效時間全站共用（mailer_otp_exp，1 小時），不能單獨拉長。
 -- 做法：我們自己發一個隨機 token（只存 sha256），信走 park_mail_send（Resend）。
 -- 點信裡的連結 → Edge Function staff-reset-link 檢查 token → 當場向 Supabase 要一條新的 recovery 連結 → 302 轉過去，
--- 回到 teacher.html?pwreset=1 時已經登入，後台直接打開「改我的密碼」。
+-- 回到 teacher.html?pwreset=1 時已經登入，但後台只給看「設定新密碼」，設好會登出、請他用新密碼重新登入。
 --
 -- 三個入口：
 --   park_staff_forgot(email)                自己按「忘記密碼」（anon 可叫；1 天有效；限次數；不透露帳號存不存在）
@@ -72,10 +72,10 @@ begin
   v_why := case when p_by = 'self' then '收到您在樂園按「忘記密碼」的通知' else '收到您忘記樂園後台密碼的通知' end;
   perform public.park_mail_send(lower(btrim(p_email)), '時空冒險樂園：設定新的登入密碼',
     public.park_mail_html('設定新的登入密碼',
-      '<p>' || coalesce(public.park_mail_esc(v_name), '您') || ' 您好，' || v_why || '。請按下面的按鈕，會直接登入老師／家長後台，並打開「改我的密碼」。</p>'
-      || '<p>請設一組新密碼（至少 8 個字），之後就用 email 加新密碼登入。</p>'
+      '<p>' || coalesce(public.park_mail_esc(v_name), '您') || ' 您好，' || v_why || '。請按下面的按鈕，會打開「設定新密碼」的畫面。</p>'
+      || '<p>設一組新密碼（至少 8 個字）後，再用 email 加新密碼重新登入一次就好。</p>'
       || '<p>這個連結 ' || v_days || ' 天內有效，最多可以用 3 次。如果不是您要求的，不用理這封信，原本的密碼不會改。</p>',
-      '登入並設新密碼', v_url), 'login_link');
+      '設定新密碼', v_url), 'login_link');
   return jsonb_build_object('ok', true, 'expires_days', v_days);
 end $$;
 revoke all on function public.park_staff_reset_issue(text, int, text, text) from public, anon, authenticated;
@@ -119,3 +119,11 @@ begin
 end $$;
 revoke all on function public.park_admin_staff_reset(uuid, int) from public, anon;
 grant execute on function public.park_admin_staff_reset(uuid, int) to authenticated;
+
+-- 新密碼設好了：這個人手上還沒用完的連結全部作廢（teacher.html 設好密碼、登出前叫）
+create or replace function public.park_staff_links_done()
+returns void language sql security definer set search_path = public as $$
+  update public.park_staff_reset_links set uses = max_uses where user_id = auth.uid() and uses < max_uses and expires_at > now()
+$$;
+revoke all on function public.park_staff_links_done() from public, anon;
+grant execute on function public.park_staff_links_done() to authenticated;
