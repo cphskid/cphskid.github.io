@@ -295,6 +295,7 @@ function openStaff(tab = 'login') {
     <p class="tip">${reg
       ? '不用收確認信，建好馬上可以開班。一個帳號最多 3 個班、每班 40 人，不夠用請找管理員。'
       : '守護異世界的老師帳號可以直接登入。'}</p>
+    ${reg ? '' : `<a class="link" href="teacher.html?forgot=1">忘記密碼？</a>`}
     <button type="button" class="link" data-student>‹ 回學生登入</button>`, { tick: 'point' });
 
   layer.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => openStaff(b.dataset.tab); });

@@ -146,6 +146,45 @@ function ask({ title, body = '', fields = [], ok = '確定', danger = false, onO
   $('input', dlg)?.select();
 }
 
+// ---------- 忘記密碼（大人）：寄「登入並設新密碼」連結（supabase/park_staff_reset.sql） ----------
+// 樂園大門的「我是老師／家長」登入框也連到這裡（teacher.html?forgot=1）。
+const URLQ = new URLSearchParams(location.search);
+let WANT_FORGOT = URLQ.has('forgot');
+const PWRESET = URLQ.has('pwreset');   // 從信裡的連結回來：已經登入，直接打開「改我的密碼」
+if (WANT_FORGOT || PWRESET) history.replaceState(null, '', location.pathname + location.hash);
+function renderForgot(email = '') {
+  view.innerHTML = `<section class="panel narrow">
+    <div class="hello"><img src="img/admin/av-teacher.webp" alt=""><div>
+    <h2>忘記密碼</h2><p class="lead">打開班帳號的 email，我們會寄一封信給你。按信裡的按鈕就會直接登入，再設一組新密碼。</p></div></div>
+    <form class="form" id="forgot" novalidate>
+      <label>email<input name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@school.edu.tw" value="${esc(email)}"></label>
+      <p class="msg" hidden></p>
+      <button class="btn go" type="submit">寄信給我</button>
+      <button type="button" class="link" data-back>‹ 回登入</button>
+    </form>
+  </section>`;
+  $('[data-back]').onclick = () => renderLogin();
+  const f = $('#forgot');
+  f.elements.email.focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('.msg', f), mail = f.elements.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { msg.textContent = 'email 看起來不太對，再檢查一下'; msg.hidden = false; return; }
+    const b = $('button[type=submit]', f); b.disabled = true; b.textContent = '寄送中…';
+    try {
+      await auth.staffForgot(mail);
+      view.innerHTML = `<section class="panel narrow">
+        <div class="hello"><img src="img/admin/av-teacher.webp" alt=""><div>
+        <h2>請看一下信箱</h2><p class="lead">如果 <b>${esc(mail)}</b> 有開班帳號，幾分鐘內會收到「時空冒險樂園：設定新的登入密碼」。</p></div></div>
+        <p>按信裡的「登入並設新密碼」，就會登入並打開改密碼的地方。連結 1 天內有效。</p>
+        <p class="tip">沒收到的話，看一下垃圾信件匣；還是沒有，請寫信到 <a href="mailto:timepark@ciyulab.com">timepark@ciyulab.com</a>。</p>
+        <div class="row"><button class="btn" data-back>回登入</button></div>
+      </section>`;
+      $('[data-back]').onclick = () => renderLogin();
+    } catch (err) { msg.textContent = err.message; msg.hidden = false; b.disabled = false; b.textContent = '寄信給我'; }
+  });
+}
+
 // ---------- 登入 ----------
 function renderLogin(note = '') {
   const parentFirst = !!pendingCode() || WANT_CHILD;
@@ -164,6 +203,7 @@ function renderLogin(note = '') {
       <label>密碼<input name="pw" type="password" autocomplete="current-password" placeholder="至少 8 個字"></label>
       <p class="msg" hidden></p>
       <button class="btn go" type="submit">登入</button>
+      <button type="button" class="link" data-forgot>忘記密碼？</button>
     </form>
     ${parentFirst ? `<details class="first" open><summary>第一次來？建立家長帳號</summary>
     <form class="form" id="signup" novalidate>
@@ -182,6 +222,8 @@ function renderLogin(note = '') {
     </form></details>
     <p class="tip">還沒有開班帳號？<a href="${BASE}?staff=signup">到樂園大門建立一個</a>，不用收確認信。</p>`}
   </section>`;
+  $('[data-forgot]').onclick = () => renderForgot($('#login').elements.email.value.trim());
+  if (WANT_FORGOT) { WANT_FORGOT = false; return renderForgot(); }
   const pre = $('#precode');
   pre?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -228,7 +270,7 @@ async function start() {
   $('#logout').hidden = false;
   $('#tabs').hidden = false;
   $('#tab-admin').hidden = !who.is_admin;
-  setPage(location.hash.slice(1));
+  setPage(PWRESET ? 'settings' : location.hash.slice(1));
   paintTabs();
   paintFeedbackDot();
   $('#help').hidden = false;
@@ -236,6 +278,7 @@ async function start() {
   const linking = !!pendingCode();      // 拿著孩子的家長碼進來的：先讓他看到連好的孩子，導覽不要擋在前面
   await redeemPending(toast, () => show());
   await show();
+  if (PWRESET && tab === 'settings') openMyPassword();
   loadInbox(true);
   // 第一次進來跑一次導覽，看過就不再自己跳；家長還沒連孩子時先讓「和孩子連起來」露出來（導覽按「說明」可以再看）
   if (tab === 'home' && !linking && !$('.parent .link-two')) startTour();
@@ -532,6 +575,16 @@ async function renderSettings() {
       <p class="lead">影響整個樂園：設施的狀態、試營運的班、暱稱禁用字。</p></section><div id="site-body"><p class="loading"><img src="img/tick/map.webp" alt="">讀取中…</p></div>`;
     await renderAdminParts(['fac', 'banned'], $('#site-body'));
   }
+}
+
+// 從「設定新的登入密碼」信回來：打開「改我的密碼」、捲過去、游標放好
+function openMyPassword() {
+  const d = $('#mypw')?.closest('details');
+  if (!d) return;
+  d.open = true;
+  if (!$('.pwnote', d)) d.insertAdjacentHTML('afterbegin', '<p class="tip pwnote">你是從「設定新的登入密碼」的信進來的，已經登入了。在下面設一組新密碼，之後就用 email 加新密碼登入。</p>');
+  d.scrollIntoView({ block: 'center' });
+  $('#mypw').elements.pw.focus();
 }
 
 // 寵物島：上課時間休息＋每天可以玩幾分鐘（家長設的優先；好幾個班取最嚴的）
@@ -1883,7 +1936,8 @@ async function renderAdminParts(parts, host) {
         <td class="num">${t.is_admin ? '不限' : `${t.max_classes} 班・每班 ${t.max_students} 人`}</td>
         <td>${t.active ? '啟用中' : '<span class="tag bad">已停用</span>'}</td>
         <td class="nowrap">${t.is_admin ? '' : `<button class="ghost small" data-limit>上限</button>
-          <button class="ghost small ${t.active ? 'danger' : ''}" data-active>${t.active ? '停用' : '恢復'}</button>`}</td></tr>`).join('')}</tbody></table></div>
+          <button class="ghost small ${t.active ? 'danger' : ''}" data-active>${t.active ? '停用' : '恢復'}</button>`}
+          ${t.email ? '<button class="ghost small" data-reset title="寄「登入並設新密碼」的信，7 天內有效">寄重設連結</button>' : ''}</td></tr>`).join('')}</tbody></table></div>
     <details><summary>${ico('add-student')}幫人開帳號</summary>
       <p class="tip">老師和家長通常自己在樂園註冊就好。真的要幫人開，帳號直接開好，把 email 和密碼給他就能登入。已經自己註冊過的，填一樣的 email 會把他設成老師，密碼還是他原本那組。</p>
       <form class="form grid" id="mk" novalidate>
@@ -2028,6 +2082,13 @@ async function renderAdminParts(parts, host) {
         await show();
       },
     }));
+    $('[data-reset]', tr)?.addEventListener('click', (e) => {
+      if (!confirm(`寄一封「登入並設新密碼」的信給 ${t.display_name}（${t.email}）？\n連結 7 天內有效、最多用 3 次，原本的密碼在他改之前都還能用。`)) return;
+      run(e.currentTarget, async () => {
+        await auth.admin.staffReset(t.user_id, 7);
+        toast(`已寄給 ${t.email}，7 天內有效`);
+      });
+    });
     $('[data-active]', tr)?.addEventListener('click', (e) => {
       if (t.active && !confirm(`停用 ${t.display_name}？停用後他開不了班，也看不到班上資料。`)) return;
       run(e.currentTarget, async () => {
