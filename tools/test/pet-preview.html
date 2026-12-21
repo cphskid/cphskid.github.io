@@ -79,9 +79,9 @@ const api = {
     if (['hungry', 'angry', 'asleep'].includes(cur.mood)) throw new Error(`${cur.name}肚子餓了，不肯走，先餵牠吃東西`);
     S.pets.forEach((p) => { p.active = p.id === id; if (p.active) p.resting = false; p.mood = p.active ? 'normal' : 'island'; p.full = 5; p.joy = p.active ? 2 : 4; p.hungry_in = 1440; });
     return clone(); },
-  // 休息屋：照顧中的不能進去（?resting=3：一開始就有 3 隻在休息屋）
-  rest: async (id, on) => { const p = S.pets.find((x) => x.id === id); if (p.active && on) throw new Error(`${p.name}是照顧中的夥伴，要留在你身邊喔`);
-    p.resting = !!on; return clone(); },
+  // 休息屋（?resting=3：一開始就有 3 隻在休息屋）；2026-12-21 #154 照顧中的也能進、可以大家一起
+  rest: async (id, on) => { const p = S.pets.find((x) => x.id === id); p.resting = !!on; return clone(); },
+  restAll: async (on) => { S.pets.forEach((p) => { p.resting = !!on; }); return clone(); },
   // 跟資料庫一樣：一份飼料撐 6 小時（點心 10），摸摸 +2 心情點、願望 +4、丟球 +2（每 4 點一格，13 點以上開心）
   feed: async (code) => { const p = S.pets.find((x) => x.active); const was = p.mood; if (!S.inventory[code]) throw new Error('背包裡沒有了');
     if (code === 'kibble' && p.hungry_in > 1380) throw new Error('牠吃得飽飽的，等一下再餵');
