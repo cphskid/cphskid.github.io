@@ -1182,6 +1182,10 @@ if (route && me.kind === 'guest') {
     history.replaceState(null, '', '#map');
     account.openPassport({ facility: zoneCode });
   }
+  if (route === 'map' && zoneCode === 'oven') {      // 時光食譜：去實驗室、開拓者解鎖回來，直接打開烤點心爐
+    history.replaceState(null, '', '#map');
+    if (me.kind === 'student') pet.openOven();
+  }
   const z = route === 'map' && zones.get(zoneCode);
   if (z) {
     const s = park.map.slots.find((x) => x.slot === z.slot);
