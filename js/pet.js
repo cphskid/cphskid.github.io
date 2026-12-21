@@ -101,6 +101,7 @@ const speciesOf = (code) => state?.species?.find((s) => s.code === code);
 let hatchQ = [];             // 剛孵出來、還沒給小朋友看的新夥伴（種類）
 function moodOf(p) {
   if (!p.active) return 'island';
+  if (p.resting) return 'quiet';      // 照顧中的也在休息屋（#154）：餵、摸先不能按，打開寵物島就出來
   if (state?.quiet) return 'quiet';
   return p.mood;
 }
@@ -164,7 +165,7 @@ function paintMap() {
   if (!pets.length) {
     box.innerHTML = `<button type="button" class="mini egg-wait" aria-label="時光蛋：領養你的桌寵"><span class="egg"></span><img class="glint" src="img/fx/sparkle.webp" alt=""></button>`;
   } else {
-    const care = pets.filter((p) => p.active);
+    const care = pets.filter((p) => p.active && !p.resting);
     const key = (p) => mapKey.get(p.id) ?? mapKey.set(p.id, Math.random()).get(p.id);
     const rest = pets.filter((p) => !p.active && !p.resting).sort((a, b) => key(a) - key(b));   // 在休息屋的不出來
     const shown = [...care, ...rest].slice(0, MAP_PETS);
@@ -255,8 +256,11 @@ export async function open() {
     try { state = await api.me(); } catch (e) { problem(e.missing ? '夥伴們很快就會搬進寵物島，再等一下下！' : e.message); return; }
   }
   if (!state.pets.length) return openAdopt();
+  // 照顧中的在休息屋（#154 大家都去休息）：打開寵物島就自己出來陪你
+  const napper = state.pets.find((p) => p.active && p.resting);
+  if (napper) { try { state = { ...state, ...(await api.rest(napper.id, false)), granted: [] }; paintMap(); } catch { /* 出不來就照舊 */ } }
   if (hatchQ.length) return showHatched();
-  openScene();
+  openScene(napper && !petById(napper.id)?.resting ? { select: napper.id, say: `睡飽了！${napper.name}回來陪你囉～` } : undefined);
 }
 
 // ---------- 過關拿到的蛋孵出新夥伴：一隻一隻給小朋友看，再帶到寵物島 ----------
@@ -2767,7 +2771,7 @@ function reply(r, p, code) {
 let rosterLocked = [];
 function rosterCard(x) {
   const tag = x.active ? '<i class="care">照顧中</i>' : x.resting ? '<i class="zz">休息中</i>' : '';
-  const btn = x.active ? '' : x.resting
+  const btn = x.resting
     ? `<button type="button" class="btn small" data-r-out="${x.id}">出來玩</button>`
     : `<button type="button" class="ghost small" data-r-in="${x.id}">去休息</button>`;
   return `<div class="ro-c${x.id === selected ? ' on' : ''}${x.resting ? ' resting' : ''}">
@@ -2778,12 +2782,12 @@ function paintRoster(box) {
   const out = state.pets.filter((x) => !x.resting), rest = state.pets.filter((x) => x.resting);
   box.innerHTML = `<div class="roster"><button class="x" data-ro-x aria-label="關閉"></button>
     <h2>夥伴們 <small>${state.pets.length} 隻</small></h2>
-    <p class="lab">在島上玩 <small>${out.length} 隻・點頭像可以找到牠</small></p>
+    <p class="lab">在島上玩 <small>${out.length} 隻・點頭像可以找到牠</small>${out.length ? '<button type="button" class="ghost small ro-all" data-r-all-in>大家都去休息</button>' : ''}</p>
     <div class="ro-g">${out.map(rosterCard).join('')}</div>
     <section class="ro-rest">
       <div class="ro-head"><img src="img/pet/rest-house.webp" alt=""><div><h3>休息屋</h3>
-        <p>想讓島上安靜一點，就請夥伴來這裡泡溫泉、睡午覺。在休息屋不會餓，也不會不開心，想牠了隨時叫牠出來玩。</p></div></div>
-      ${rest.length ? `<div class="ro-g">${rest.map(rosterCard).join('')}</div>` : '<p class="tip">現在大家都在島上玩。</p>'}
+        <p>想讓島上安靜一點，就請夥伴來這裡泡溫泉、睡午覺。在休息屋不會餓，也不會不開心，想牠了隨時叫牠出來玩。照顧中的夥伴也能來睡，下次打開寵物島就會出來陪你。</p></div></div>
+      ${rest.length ? `<div class="ro-g">${rest.map(rosterCard).join('')}</div>${rest.length > 1 ? '<div class="ro-all-row"><button type="button" class="btn small" data-r-all-out>大家都出來玩</button></div>' : ''}` : '<p class="tip">現在大家都在島上玩。</p>'}
     </section>
     <div class="ro-more">${rosterLocked.map((l) => `<span class="pal-s locked" title="過關章蓋到 ${l.n} 個就能領養"><img src="${art(l.code)}" alt=""><i>過 ${l.n} 關</i></span>`).join('')}
       <button type="button" class="pal-s dex-b" data-dex aria-label="夥伴圖鑑"><span>📖</span><i>圖鑑 ${state.pets.length}/${state.species?.length ?? 0}</i></button></div>
@@ -2799,6 +2803,8 @@ function paintRoster(box) {
   }; });
   box.querySelectorAll('[data-r-out]').forEach((b) => { b.onclick = () => setRest(+b.dataset.rOut, false, b); });
   box.querySelectorAll('[data-r-in]').forEach((b) => { b.onclick = () => setRest(+b.dataset.rIn, true, b); });
+  $('[data-r-all-in]', box)?.addEventListener('click', (e) => setRest(null, true, e.currentTarget));
+  $('[data-r-all-out]', box)?.addEventListener('click', (e) => setRest(null, false, e.currentTarget));
 }
 function openRoster() {
   closeBag(); if (deco) exitDeco();
@@ -2819,18 +2825,25 @@ async function setRest(id, on, b) {
   if (busy) return;
   if (b) b.disabled = true;
   try {
-    const s = await api.rest(id, on);
-    const p0 = petById(id);
+    const all = id == null;      // 大家一起（#154）
+    const s = all ? await api.restAll(on) : await api.rest(id, on);
+    const p0 = all ? null : petById(id);
     refresh(s);
-    const p = petById(id);
-    if (!on && p) {
+    if (all && !on) {
+      const h = myPet() ?? state.pets[0];
+      if (h) { selected = h.id; actors.forEach(dress); paintCare(); say('大家都回來了！一起玩吧～', h.id); }
+    } else if (all) {
+      oops('大家都去休息屋泡溫泉、睡午覺了，想牠們了隨時叫出來玩。');
+    }
+    const p = all ? null : petById(id);
+    if (all) { /* 上面說過了 */ } else if (!on && p) {
       selected = id;
       actors.forEach(dress);
       paintCare();
       say(pick([`泡完溫泉好舒服！我來玩囉～`, `睡飽了！${p.name}出發！`, `哇，好久沒來島上了！`]), id);
     } else if (on) {
       const home = myPet();
-      if (home) say(`${p0?.name ?? '牠'}去休息屋泡溫泉了，晚點見～`, home.id);
+      if (home && !home.resting) say(`${p0?.name ?? '牠'}去休息屋泡溫泉了，晚點見～`, home.id);
     }
     paintMap();
     const pop = $('.roster-pop', layer);

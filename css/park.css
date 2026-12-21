@@ -2537,3 +2537,6 @@ body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
 .sp-beta-tag{position:absolute;top:-8px;right:-10px;padding:1px 6px;border-radius:999px;background:#ff7a3d;color:#fff;font:900 10px/1.4 var(--f-body);font-style:normal;box-shadow:0 2px 0 #c4501d;transform:rotate(8deg);pointer-events:none}
 .sp-svbtn{margin:6px auto 0;display:block;max-width:100%;white-space:normal}
 .sp-hub .head .sp-svbtn{margin:4px 0;display:inline-block}
+/* 休息屋「大家都去休息／大家都出來玩」（#154） */
+.roster .lab .ro-all{float:right;margin-top:-4px}
+.ro-all-row{text-align:center;margin-top:10px}
