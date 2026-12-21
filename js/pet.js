@@ -1184,8 +1184,7 @@ function farmTag(o) {
     const t = state?.trees?.[o.id.slice(5)];
     txt = (t?.grow ?? 0) >= 3 ? '✨ 收成' : t?.watered ? '' : '💧 澆水';
   } else if (o.id === 'oven') {
-    const inv = state?.inventory ?? {};
-    txt = games.RECIPES.some((r) => Object.entries(r.need).every(([k, n]) => (inv[k] ?? 0) >= n)) ? '🔥 可以烤' : '';
+    txt = canBake() ? '🔥 可以烤' : '';
   }
   tag.textContent = txt;
   tag.hidden = !txt;
@@ -2497,6 +2496,11 @@ function paintCare() {
   paintBar();
   if (bagOpen) paintBag();
 }
+// 材料夠烤至少一道第一批食譜（烤爐頭上「可以烤」、工具列烤點心鈕發亮）
+function canBake() {
+  const inv = state?.inventory ?? {};
+  return games.RECIPES.some((r) => Object.entries(r.need).every(([k, n]) => (inv[k] ?? 0) >= n));
+}
 // 底下的按鈕：餵食（打開點心列）、摸摸、丟球、傢俱。都是對「照顧中」那隻
 function paintBar() {
   const bar = $('.bar', layer);
@@ -2506,12 +2510,14 @@ function paintBar() {
   const furnOpen = !!deco;
   bar.innerHTML = (home ? `<button type="button" class="act${bagOpen ? ' on' : ''}" data-bag ${m === 'quiet' ? 'disabled' : ''} aria-expanded="${bagOpen}"><span>🍖</span><b>餵食</b></button>
     <button type="button" class="act" data-pat ${m === 'quiet' ? 'disabled' : ''}><span>${m === 'asleep' ? '⏰' : '✋'}</span><b>${m === 'asleep' ? '叫醒牠' : '摸摸'}</b></button>
-    <button type="button" class="act" data-ball><span>🎾</span><b>丟球</b></button>` : '')
+    <button type="button" class="act" data-ball><span>🎾</span><b>丟球</b></button>
+    <button type="button" class="act${canBake() ? ' hot' : ''}" data-oven aria-label="烤點心爐${canBake() ? '（材料夠了，可以烤）' : ''}"><span>🧁</span><b>烤點心</b></button>` : '')
     + `<button type="button" class="act${furnOpen ? ' on' : ''}" data-furn><span>🎨</span><b>裝扮</b></button>`
     + (isle.ready() ? '<button type="button" class="act" data-visit><span>🏝️</span><b>拜訪</b></button>' : '');
   $('[data-bag]', bar)?.addEventListener('click', () => { if (bagOpen) closeBag(); else { if (deco) exitDeco(); bagOpen = true; paintBag(); paintBar(); } });
   $('[data-pat]', bar)?.addEventListener('click', () => { closeBag(); focusHome(); pat(); });
   $('[data-ball]', bar)?.addEventListener('click', () => { closeBag(); focusHome(); ballNear(); });
+  $('[data-oven]', bar)?.addEventListener('click', () => { closeBag(); if (deco) exitDeco(); games.openBake(gameCtx()); });
   $('[data-furn]', bar).onclick = toggleFurn;
   $('[data-visit]', bar)?.addEventListener('click', () => {
     closeBag(); if (deco) exitDeco();
