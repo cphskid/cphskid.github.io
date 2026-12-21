@@ -2091,6 +2091,8 @@ aside.care .buff small{display:block;font-weight:700;color:#8a6a4a;font-size:12p
 .pb-r.lock{cursor:pointer;background:#f3f6f8;border-color:#c9d3da;border-style:dashed}
 .pb-r.lock b,.pb-r.lock .bf{color:#7a8894}
 .pb-r .pb-how{color:#2f6f9e;font-weight:800}
+.pb-r .pb-go{margin-top:2px;padding:5px 10px;border-radius:99px;background:#5a9ee0;color:#fff;font:900 13px/1 var(--f-body)}
+.pb-r.lock:hover{border-color:#5a9ee0}
 /* 時光食譜烤之前的小互動 */
 .pp-stage{position:relative;min-height:min(40dvh,300px);border-radius:16px;background:radial-gradient(circle at 50% 70%,#e9f6ff,#cfe6f5 60%,#b6d6ea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px}
 .pp-cup{position:relative;width:130px;height:150px;border:6px solid #fff;border-top:none;border-radius:0 0 26px 26px;background:rgba(255,255,255,.25);overflow:hidden}

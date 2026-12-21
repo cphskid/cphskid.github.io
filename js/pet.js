@@ -308,6 +308,13 @@ function openDex() {
   box.addEventListener('click', (e) => { if (e.target === box) box.remove(); });
 }
 export const openIsland = open;
+// 從時光實驗室、島嶼開拓者學會東西回來（#map/oven）：直接回到寵物島的烤點心爐（2026-12-19 時光食譜）
+export async function openOven() {
+  await open();
+  if (!state?.pets?.length || !$('.pisle', layer)) return;
+  try { state = await api.me(); } catch { /* 用舊的照樣開 */ }
+  games.openBake(gameCtx());
+}
 
 // ---------- 領養：選一隻（或隨機）→ 取名 → 孵蛋 ----------
 // more：從寵物島來的（已經有夥伴，新領養的住到島上）

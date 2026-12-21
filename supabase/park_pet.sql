@@ -302,6 +302,22 @@ begin
 end;
 $$;
 revoke all on function public.park_pet_recipe_open(uuid, text) from public, anon, authenticated;
+-- 還沒解鎖的時光食譜，點了帶去哪裡（2026-12-21 Chuck：直接帶到對應的遊戲）：
+--   'lab'＝時光實驗室那個實驗；'animal'＝實驗的工具要先在時光祕境島過關（lab_exps.need）才算數，先去祕境島；'isle'＝島嶼開拓者
+create or replace function public.park_pet_recipe_go(p_student uuid, p_unlock text)
+returns text language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_need text; v boolean;
+begin
+  if p_unlock like 'isle:%' then return 'isle'; end if;
+  if p_unlock not like 'lab:%' or to_regprocedure('public.lab_exps()') is null then return null; end if;
+  execute 'select need from public.lab_exps() where item = $1' into v_need using substr(p_unlock, 5);
+  if v_need is null or to_regclass('public.animal_progress') is null then return 'lab'; end if;
+  execute 'select exists (select 1 from public.animal_progress where student_id = $1 and level = $2 and first_clear_at is not null)'
+    into v using p_student, v_need;
+  return case when v then 'lab' else 'animal' end;
+end;
+$$;
+revoke all on function public.park_pet_recipe_go(uuid, text) from public, anon, authenticated;
 
 -- 做過哪些食譜（烤點心爐的「食譜書」打勾、全部做過拿「小烘焙師」勳章）
 create table if not exists public.park_pet_baked (
@@ -591,7 +607,9 @@ returns jsonb language sql stable security definer set search_path = public, pg_
     'unlock_at', jsonb_build_array(3, 6),
     'bowl', coalesce((select b.portions from public.park_pet_bowl b where b.student_id = p_student), 0),
     'recipes', (select jsonb_agg(jsonb_build_object('code', r.code, 'need', r.need, 'buff', r.buff, 'hours', r.hours,
-                                                    'time', r.unlock is not null, 'open', public.park_pet_recipe_open(p_student, r.unlock), 'hint', r.hint) order by r.sort)
+                                                    'time', r.unlock is not null, 'open', public.park_pet_recipe_open(p_student, r.unlock), 'hint', r.hint,
+                                                    'unlock', r.unlock, 'go', case when r.unlock is not null and not public.park_pet_recipe_open(p_student, r.unlock)
+                                                                                   then public.park_pet_recipe_go(p_student, r.unlock) end) order by r.sort)
                   from public.park_pet_recipes r),
     'baked', coalesce((select jsonb_object_agg(b.recipe, b.n) from public.park_pet_baked b where b.student_id = p_student), '{}'::jsonb),
     'granted', p_granted);

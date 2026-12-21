@@ -33,7 +33,8 @@ export const RECIPES = [
 export const TIME_RECIPES = [
   { code: 'bake-syrup', name: '金黃糖漿鬆餅', need: { 'fruit-apple': 1, seeds: 1 }, buff: '跑得快', hours: 3, mini: 'dissolve', hint: '去時光實驗室做「糖去哪了」' },
   { code: 'bake-jelly', name: '變色果凍', need: { 'fruit-orange': 1, 'fruit-apple': 1, 'fruit-mango': 1 }, buff: '心情超好', hours: 3, mini: 'jelly', hint: '去時光實驗室做「紫色高麗菜汁」' },
-  { code: 'bake-seedmix', name: '種子綜合棒', need: { seeds: 2, 'fruit-mango': 1 }, buff: '跳得高', hours: 3, mini: 'sort', hint: '去時光實驗室做「水生植物」' },
+  { code: 'bake-seedmix', name: '種子綜合棒', need: { seeds: 2, 'fruit-mango': 1 }, buff: '跳得高', hours: 3, mini: 'sort', hint: '去時光實驗室做「水生植物」',
+    first: '先去時光祕境島過「池塘」那一關，帶回荷花水缽，再去時光實驗室做「水生植物」' },
   { code: 'bake-mochi', name: '小米麻糬', need: { seeds: 1, 'fruit-orange': 1 }, buff: '跳得高', hours: 3, mini: 'story', hint: '去島嶼開拓者過「山林與部落」',
     story: '以前山上的部落種小米，收成的時候會辦「小米收穫祭」，大家一起唱歌、跳舞，感謝這一年的好收成。' },
   { code: 'bake-sugarcake', name: '蔗糖煎餅', need: { 'fruit-mango': 1, seeds: 1 }, buff: '游得快', hours: 3, mini: 'story', hint: '去島嶼開拓者過「大航海時代」',
@@ -46,7 +47,20 @@ export const TIME_RECIPES = [
 const ALL_RECIPES = [...RECIPES, ...TIME_RECIPES];
 // 時光食譜解鎖了沒（伺服器說了算；還沒有這個欄位的舊資料當作沒解鎖）
 const isOpen = (r) => !r.mini || !!(ctx.state().recipes ?? []).find((x) => x.code === r.code)?.open;
-const hintOf = (r) => (ctx.state().recipes ?? []).find((x) => x.code === r.code)?.hint ?? r.hint;
+const rowOf = (r) => (ctx.state().recipes ?? []).find((x) => x.code === r.code) ?? {};
+const hintOf = (r) => (rowOf(r).go === 'animal' && r.first) || rowOf(r).hint || r.hint;
+// 2026-12-21 Chuck：沒解鎖的時光食譜，點了直接帶去對應的遊戲解鎖；實驗室做完有按鈕回烤點心爐（?back=oven → 樂園 #map/oven）
+const DEV = location.pathname.startsWith('/dev/');
+function goUnlock(r) {
+  const row = rowOf(r), go = row.go;
+  const url = go === 'lab' && row.unlock ? `lab/?play=${encodeURIComponent(row.unlock.slice(4))}&back=oven`
+    : go === 'animal' ? 'animal/'
+      : go === 'isle' ? (DEV ? '/Taiwan-island/dev/' : '/Taiwan-island/') : null;
+  if (!url) { goal(`${r.name}還沒解鎖：${hintOf(r)}`, true); return; }
+  goal(`${hintOf(r)}，帶你過去！`, true);
+  pop.querySelectorAll('[data-recipe]').forEach((b) => { b.style.pointerEvents = 'none'; });
+  later(() => { location.href = url; }, 900);
+}
 // 材料不夠時告訴孩子去哪裡拿
 const WHERE = {
   'fish-s': '去池塘釣魚', 'fish-m': '去池塘釣中等的魚', 'fish-l': '去池塘釣大魚',
@@ -414,7 +428,7 @@ export function openBake(c) {
       return `<button type="button" class="pb-r lock new" data-recipe="${r.code}" aria-disabled="true">
         <i class="pb-new">🔒 還沒解鎖</i>
         <img class="snack" src="${img(r.code)}" alt=""><b>${r.name}</b><small class="bf">吃了${r.buff}・${r.hours} 小時</small>
-        <small class="pb-hint pb-how">${esc(hintOf(r))}，就會解鎖</small></button>`;
+        <small class="pb-hint pb-how">${esc(hintOf(r))}，就會解鎖</small>${rowOf(r).go ? '<span class="pb-go">點我去解鎖 →</span>' : ''}</button>`;
     }
     return `<button type="button" class="pb-r${lack.length ? ' lack' : ''}${done ? ' done' : ' new'}${r.mini ? ' time' : ''}" data-recipe="${r.code}" ${lack.length ? 'aria-disabled="true"' : ''}>
       ${done ? '<i class="pb-tick" aria-label="做過了">✓</i>' : '<i class="pb-new">還沒做過</i>'}
@@ -439,7 +453,7 @@ export function openBake(c) {
   pop.querySelectorAll('[data-recipe]').forEach((b) => {
     b.onclick = () => {
       const rec = ALL_RECIPES.find((r) => r.code === b.dataset.recipe);
-      if (!isOpen(rec)) { goal(`${rec.name}還沒解鎖：${hintOf(rec)}`, true); return; }
+      if (!isOpen(rec)) { goUnlock(rec); return; }
       const lack = Object.entries(rec.need).filter(([k, n]) => (inv()[k] ?? 0) < n);
       if (lack.length) { goal(`${rec.name}還差${lack.map(([k, n]) => `${NAME[k]} ${n - (inv()[k] ?? 0)} 個`).join('、')}：${whereGet(lack[0][0])}`, true); return; }
       if (rec.mini) prep(rec); else bakeRun(rec);
