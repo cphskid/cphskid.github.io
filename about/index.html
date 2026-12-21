@@ -64,7 +64,7 @@ p{margin:0 0 12px}
 .sum .more{margin-top:auto;padding-top:4px;font-size:14px;font-weight:900;color:var(--c)}
 
 /* ---- 三座島：上面三顆跳到各島，各島一段 ---- */
-.isle-jump{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px}
+.isle-jump{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 8px}
 .isle-jump button{font:inherit;font-size:15px;font-weight:900;color:#fff;background:var(--c);border:0;border-radius:14px;padding:10px 6px;cursor:pointer;line-height:1.3}
 .isle-jump button small{display:block;font-size:12px;font-weight:700;opacity:.9}
 .isle-sec{scroll-margin-top:70px;margin-top:40px;padding-top:28px;border-top:3px dashed var(--bg)}
@@ -199,6 +199,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
 .class-teaser button{font:inherit;font-size:16px;font-weight:900;color:#fff;background:var(--cls);border:0;border-radius:99px;padding:8px 18px;cursor:pointer}
 
 @media (min-width:680px){
+  .isle-jump{grid-template-columns:repeat(4,1fr)}
   .cards.two{grid-template-columns:1fr 1fr}
   .cards.three{grid-template-columns:repeat(3,1fr)}
   .facts{grid-template-columns:repeat(4,1fr)}
@@ -220,7 +221,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
     <div class="sums">
       <button type="button" class="sum" data-go="islands" style="--c:var(--park)">
         <span class="pic fill"><img src="img/park-map.webp" alt="" width="960" height="540"></span>
-        <span class="txt"><span class="stag">三座島</span><b>一個帳號，社會、英文、自然都在這裡</b><span class="d">每座島是一個遊戲，孩子自己挑想去哪裡玩。</span><span class="more">看三座島 ›</span></span>
+        <span class="txt"><span class="stag">三座島</span><b>一個帳號，社會、英文、自然都在這裡</b><span class="d">每座島是一個遊戲，孩子自己挑想去哪裡玩；自然還多了一間動手做的時光實驗室。</span><span class="more">看三座島 ›</span></span>
       </button>
       <button type="button" class="sum" data-go="social" style="--c:var(--social)">
         <span class="pic fill"><img src="img/island-ch5.webp" alt="" width="960" height="462"></span>
@@ -232,7 +233,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
       </button>
       <button type="button" class="sum" data-go="kids" style="--c:var(--kid)">
         <span class="pic fill"><img src="img/pet.webp" alt="" width="960" height="540"></span>
-        <span class="txt"><span class="stag">寵物島</span><b>一隻會等孩子回來的夥伴</b><span class="d">17 隻夥伴，過關才拿得到蛋；佈置自己的島，也能去別人的島逛逛。</span><span class="more">看寵物島 ›</span></span>
+        <span class="txt"><span class="stag">寵物島</span><b>一隻會等孩子回來的夥伴</b><span class="d">17 隻夥伴，過關才拿得到蛋；釣魚、種果樹、帶夥伴跑運動會，也能去別人的島逛逛。</span><span class="more">看寵物島 ›</span></span>
       </button>
       <button type="button" class="sum" data-go="safe" style="--c:var(--safe)">
         <span class="pic fill"><img src="img/wear.webp" alt="" width="960" height="540"></span>
@@ -271,6 +272,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
         <button type="button" data-go="social" style="--c:var(--social)">社會<small>島嶼開拓者</small></button>
         <button type="button" data-go="english" style="--c:var(--eng)">英文<small>守護異世界</small></button>
         <button type="button" data-go="science" style="--c:var(--sci)">自然<small>時光祕境島</small></button>
+        <button type="button" data-go="lab" style="--c:var(--sci)">自然<small>時光實驗室</small></button>
       </div>
 
       <!-- 社會 -->
@@ -320,11 +322,11 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
       <div class="isle-sec" id="english" style="--c:var(--eng);--bg:var(--eng-bg)">
         <span class="kicker">英文・守護異世界</span>
         <h2>2000 個單字，變成守城的魔力</h2>
-        <p class="lead">範圍是教育部公告的國中小 <b>2000 個基本英文字彙</b>，從國小最常用的 300 字開始，照生活主題分關、由淺到深。一關大約 3 到 5 分鐘。</p>
+        <p class="lead">範圍是教育部公告的國中小 <b>2000 個基本英文字彙</b>，從國小最常用的 300 字開始，照生活主題分成三篇十七章、由淺到深，每章最後有一隻魔王。一關大約 3 到 5 分鐘。</p>
         <div class="facts">
           <div class="fact"><b>2000<small>字</small></b><span>國中小基本字彙</span></div>
-          <div class="fact"><b>300<small>字</small></b><span>第一章先練最常用的</span></div>
-          <div class="fact"><b>85<small>關</small></b><span>分三章，一路變難</span></div>
+          <div class="fact"><b>300<small>字</small></b><span>第一篇先練最常用的</span></div>
+          <div class="fact"><b>17<small>章</small></b><span>85 關分三篇，一路變難</span></div>
           <div class="fact"><b>3<small>種</small></b><span>讀字、聽字、拼字</span></div>
         </div>
         <div class="how-item">
@@ -335,8 +337,8 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
           <summary>看更多：關卡主題和設計理念</summary>
           <div class="inner">
             <div class="how-item">
-              <img class="shot" src="img/guardian-map.webp" alt="選關地圖：第一章草地城堡 14 關" width="960" height="540" loading="lazy">
-              <div><h3>一關一個生活主題</h3><p>數字、身體、動物、顏色……先從看得見摸得到的字開始，再慢慢到時間、動作、感覺這些抽象的字，難度自然往上爬。</p></div>
+              <img class="shot" src="img/guardian-map.webp" alt="選關地圖：草地城堡的關卡" width="960" height="540" loading="lazy">
+              <div><h3>一關一個生活主題</h3><p>數字、身體、動物、顏色……先從看得見摸得到的字開始，再慢慢到時間、動作、感覺這些抽象的字，難度自然往上爬。每章結尾有團戰魔王，路上還有金幣哥布林、聽音之夜這類不擋路的趣味旁支關，換換口味。</p></div>
             </div>
             <h3 style="margin:22px 0 10px;color:var(--c)">希望孩子是「想多答對幾題」，而不是「想辦法刷分」</h3>
             <ul class="ticks two">
@@ -353,9 +355,9 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
 
       <!-- 自然 -->
       <div class="isle-sec" id="science" style="--c:var(--sci);--bg:var(--sci-bg)">
-        <span class="kicker">自然・時光祕境島（試營運）</span>
+        <span class="kicker">自然・時光祕境島＋時光實驗室（試營運）</span>
         <h2>跟著小石虎斑斑，到祕境島找媽媽</h2>
-        <p class="lead">這是一個冒險遊戲：孩子在島上走來走去、轉動視角找線索，還會變成枯葉蝶、螞蟻、魚。<b>課本裡的自然知識，就是這個世界的規則</b>，懂了才過得去。目前有 8 關，關卡陸續增加。</p>
+        <p class="lead">這是一個冒險遊戲：孩子在島上走來走去、轉動視角找線索，還會變成枯葉蝶、螞蟻、魚。<b>課本裡的自然知識，就是這個世界的規則</b>，懂了才過得去。目前有兩座島、12 關，關卡陸續增加。</p>
         <ul class="chapters" aria-label="關卡">
           <li>森林<small>動物的偽裝</small></li>
           <li>螞蟻地下城<small>群體分工</small></li>
@@ -365,6 +367,10 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
           <li>池塘<small>水生植物和魚</small></li>
           <li>海港燈塔<small>燃燒與滅火</small></li>
           <li>光的魔術舞台<small>光</small></li>
+          <li>星空航行<small>行星與星座</small></li>
+          <li>終章 暴風雨夜<small>全部用上</small></li>
+          <li class="now">火山島：冷掉的溫泉<small>熱脹冷縮</small></li>
+          <li class="now">火山島：蒸氣小屋<small>熱的傳播</small></li>
         </ul>
         <div class="how">
           <div class="how-item">
@@ -381,11 +387,31 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
           <div class="inner">
             <div class="how-item">
               <img class="shot" src="img/animal-map.webp" alt="時光祕境島地圖：森林、螞蟻地下城、池塘、海港、燈塔、劇場小鎮、魔術舞台、山頂天文台" width="960" height="540" loading="lazy">
-              <div><h3>一座島，四個區域</h3><p>森林、海港、劇場小鎮、山頂天文台，每一關找回一個時光齒輪，關卡照順序打開。答錯時提示會一步一步變清楚，不會卡著不知道怎麼辦。</p></div>
+              <div><h3>第一座島：找回十個時光齒輪</h3><p>森林、海港、劇場小鎮、山頂天文台，每一關找回一個時光齒輪，關卡照順序打開。晚上的天文台要變成貓頭鷹找回行星、認星座；最後的「暴風雨夜」把前面學到的滅火、聲音、方位全部用上。答錯時提示會一步一步變清楚，錯兩次對的地方會發亮，不會卡著不知道怎麼辦。</p></div>
             </div>
-            <p class="note">自然還在試營運，之後會補上溪谷、發明工坊等區域。內容參考五年級自然課本，各版本單元順序不一樣。</p>
+            <div class="how-item">
+              <img class="shot" src="img/animal-volcano.webp" alt="火山島地圖：冷掉的溫泉、蒸氣小屋兩關，化石斷崖、巨木花園、坡道遊樂場還在施工" width="960" height="540" loading="lazy">
+              <div><h3>第二座島：火山島（五下）</h3><p>過了森林就能搭船去火山島。拿溫度計找熱水源頭、用熱水打開卡死的鐵蓋、把扁掉的乒乓球泡圓；再幫獼猴媽媽選不燙手的湯匙、擺好暖爐、曬毯子保溫，玩過一次就分得出傳導、對流和輻射。化石斷崖、巨木花園、坡道遊樂場還在施工。</p></div>
+            </div>
+            <p class="note">自然還在試營運，關卡會陸續增加。內容參考五年級自然課本，各版本單元順序不一樣。</p>
           </div>
         </details>
+      </div>
+      <!-- 自然：時光實驗室 -->
+      <div class="isle-sec" id="lab" style="--c:var(--sci);--bg:var(--sci-bg)">
+        <span class="kicker">自然・時光實驗室（試營運）</span>
+        <h2>把祕境島帶回來的工具，拿來自己做實驗</h2>
+        <p class="lead">祕境島過一關，就會帶回一件工具掛到實驗室牆上。實驗不是按按鈕看答案，而是<b>自己拖零件、倒水、調角度</b>，做出結果才算數：電路要自己接到燈亮，彩虹要自己擺好陽光和噴水器才看得到。</p>
+        <div class="how">
+          <div class="how-item">
+            <img class="shot" src="img/lab-room.webp" alt="時光實驗室：書櫃上的互動書、實驗桌、工具牆、望遠鏡窗和植物溫室" width="960" height="540" loading="lazy">
+            <div><h3>一間可以左右走的實驗室</h3><p>書櫃上的互動書打開就能玩；實驗桌、工具牆、望遠鏡窗、植物溫室和昆蟲標本櫃，各放著不同的實驗：生鏽、燃燒、聲音、光、影子、月亮的變化、電路、水的移動、熱脹冷縮……一共 18 個，有些一開始就能玩，有些要從祕境島找回工具。</p></div>
+          </div>
+          <div class="how-item">
+            <img class="shot" src="img/lab-wall.webp" alt="實驗室的展示櫃：做完實驗拿到的成品，像太陽系模型、彩虹稜鏡、閃電球、蠶寶寶觀察盒" width="960" height="540" loading="lazy">
+            <div><h3>做完的成品，擺在自己的展示櫃</h3><p>每做完一個實驗就拿到一件成品（水瓶琴、彩虹稜鏡、太陽系模型、閃電球……共 22 件），可以自己布置。成品點了會動：水瓶琴敲得出 Do Re Mi；蠶寶寶觀察盒拖拉桿就能看 52 天的一生。寵物島的夥伴也會穿上小白袍，來實驗室走來走去幫忙。</p></div>
+          </div>
+        </div>
       </div>
       <div class="next"><button type="button" data-go="kids">下一頁：孩子的小天地 ›</button></div>
     </div>
@@ -436,7 +462,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
           <img class="shot" src="img/pet-dex.webp" alt="夥伴圖鑑：還沒遇到的夥伴只看得到影子，下面寫著要去哪一座島的哪一章過關" width="714" height="678" loading="lazy">
           <div>
             <p>除了一開始的三隻，其他夥伴都要在某一座島過關才會拿到蛋：社會過某一章、英文打倒魔王、祕境島走完森林……蛋要隔一天才孵。圖鑑裡還沒遇到的夥伴只看得到影子，孩子自然會想去玩下一關。</p>
-            <p>每隻夥伴有自己的本事，像穿山甲每天挖一份點心、藍鵲去拜訪別人時會帶回禮物，之後的寵物小遊戲也會用到。</p>
+            <p>每隻夥伴有自己的本事，像穿山甲每天挖一份點心、綠蠵龜每天從海邊帶回漂流小禮物、領角鴞傍晚會叼來點心。夥伴太多的話，可以請牠們去「休息屋」泡溫泉睡午覺，在那裡不會餓、也不會不開心。</p>
           </div>
         </div>
       </div>
@@ -449,6 +475,22 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
           <p>傢俱、樹和裝飾都由孩子自己擺。可以拜訪同班、同伴圈或「今日精選」的島，看別人的夥伴在島上走動。</p>
           <p>拜訪時<b>只能留好話圖示</b>（好可愛、好有創意……），一座島一天一個，沒有打字留言。</p>
         </div>
+      </div>
+
+      <div class="block how-item">
+        <img class="shot" src="img/sports-run.webp" alt="寵物運動會跑酷衝刺：小狗在跑道上往前衝，旁邊是同學夥伴的影子" width="960" height="540" loading="lazy">
+        <div>
+          <p class="voice">「我的夥伴跑贏冠軍了！」</p>
+          <h3>島上的小遊戲和寵物運動會</h3>
+          <p>池塘可以釣魚、橘子樹每天接雨滴澆水、烤點心爐要顧好火候，收成和點心可以餵夥伴，也能賣給食材攤換時光幣。島的風格有 10 種可以換：夜市燈籠、油桐花小徑、海底珊瑚、月球基地……有些要在冒險島上過關才拿得到。</p>
+          <p>「運動會」（測試中）可以帶夥伴玩跑酷衝刺，一關一關往前挑戰；每種夥伴有自己的招牌技能，吃過點心上場會更厲害。一起跑的對手是同學夥伴跑過的「影子」，不用約時間、也不會互相干擾。</p>
+        </div>
+      </div>
+
+      <div class="block">
+        <p class="voice">「今天月曆裡是什麼？」</p>
+        <h3 style="font-size:clamp(20px,4.8vw,24px);color:var(--wood);margin-bottom:6px">跟著節日變的活動</h3>
+        <p>過節時樂園會換上應景的樣子，例如萬聖節的限定南瓜傢俱，聖誕節有降臨月曆、雪山滑雪橇、全站一起點亮的大聖誕樹，還能用自己的時空旅人做一張聖誕卡分享給親友。活動裡的獎勵一樣只能玩出來，錯過的日子做完當天的每日任務就能補回來，不會因為少來一天就落後。</p>
       </div>
 
       <details class="more">
@@ -467,7 +509,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
             <div>
               <p class="voice">「再存一點，就能買那件發光外套了！」</p>
               <h3>時空商店：只收時光幣，不收台幣</h3>
-              <p>主角衣服、寵物點心、寵物島傢俱和本月限定，都只能用玩出來的時光幣換，<b>沒有儲值、沒有抽卡、沒有廣告</b>。存錢買想要的東西，本身也是一個小小的練習。</p>
+              <p>主角衣服、寵物點心、寵物島傢俱和本月限定，都只能用玩出來的時光幣換，<b>沒有儲值、沒有抽卡、沒有廣告</b>。存錢買想要的東西，本身也是一個小小的練習。買錯了，24 小時內還沒用的東西可以退貨。</p>
             </div>
           </div>
           <div class="how-item small">
@@ -596,7 +638,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
             </div>
           </div>
           <div class="cards three" style="margin-top:18px">
-            <div class="card"><div class="ic">🔑</div><h3>忘記密碼直接重設</h3><p>順便解鎖試錯被鎖住的帳號，也能幫孩子改暱稱，每次都留紀錄。</p></div>
+            <div class="card"><div class="ic">🔑</div><h3>孩子忘記密碼直接重設</h3><p>順便解鎖試錯被鎖住的帳號，也能幫孩子改暱稱，每次都留紀錄。大人自己忘記密碼，登入頁按「忘記密碼？」就會收到重設信。</p></div>
             <div class="card"><div class="ic">🏫</div><h3>一個孩子可以在好幾個班</h3><p>學校班和家庭班同時看得到同一個孩子。</p></div>
             <div class="card"><div class="ic">🏝️</div><h3>決定開放哪些島</h3><p>勾起來的遊戲孩子才進得去，新的島開幕時，先勾好的班當天就能玩。</p></div>
             <div class="card"><div class="ic">😴</div><h3>上課時間寵物休息</h3><p>打開後週一到週五 8:00–16:00 寵物會睡覺，上課不會分心。</p></div>
@@ -636,8 +678,8 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
               <thead><tr><th>遊戲</th><th>範圍</th></tr></thead>
               <tbody>
                 <tr><td>社會<small>島嶼開拓者</small></td><td>國小五年級臺灣的歷史與地理，依 108 課綱。序章「認識臺灣」，接著史前、原住民族、荷西、鄭氏、清領、清末開港、日治、戰後，再到「現在的臺灣」（地理、生活與公民）。<small>遊戲照時代排，各版本課本的單元順序不太一樣。</small></td></tr>
-                <tr><td>英文<small>守護異世界</small></td><td>教育部公告的國中小 2000 個基本英文字彙，從最常用的 300 字開始，分讀字、聽字、拼字三種練法，一共 85 關。<small>練的是單字；句型、文法和口說仍要靠課堂。</small></td></tr>
-                <tr><td>自然<small>時光祕境島</small></td><td>五年級自然：動物的求生與群體生活、生鏽與燃燒、聲音、光、太陽與影子、水生植物，用探險的方式認識。<small>目前試營運 8 關，陸續增加。</small></td></tr>
+                <tr><td>英文<small>守護異世界</small></td><td>教育部公告的國中小 2000 個基本英文字彙，從最常用的 300 字開始，分讀字、聽字、拼字三種練法，分三篇十七章、一共 85 關。<small>練的是單字；句型、文法和口說仍要靠課堂。</small></td></tr>
+                <tr><td>自然<small>時光祕境島・時光實驗室</small></td><td>五年級自然：動物的求生與群體生活、生鏽與燃燒、聲音、光、太陽與影子、水生植物、星空，五下的熱脹冷縮與熱的傳播，用探險的方式認識；時光實驗室再用 18 個動手實驗複習。<small>目前試營運 12 關，陸續增加。</small></td></tr>
               </tbody>
             </table>
             <h3 style="margin:22px 0 10px;color:var(--c)">第一節課 40 分鐘的建議流程</h3>
@@ -678,6 +720,8 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
         <li><b>不能互送東西</b><span>時光幣和道具不能轉給別人，避免被要求「送我」或被勒索。</span></li>
         <li><b>只跟身邊的小夥伴比</b><span>排行榜比的是同班和這週的同伴圈（同年級約 30 人）；全樂園排行只列前 50 名的暱稱。</span></li>
         <li><b>不用花錢、沒有廣告</b><span>時光幣只能玩出來，沒有儲值、沒有抽卡。</span></li>
+        <li><b>畫面可以調溫和</b><span>齒輪選單裡的「畫面特效」選「輕柔」，撞到、打中時畫面不震、不閃；裝置開了「減少動態效果」會自動切換。</span></li>
+        <li><b>音樂自己挑</b><span>齒輪選單可以換背景音樂或整個關掉聲音；大人也能在後台設定上課時間讓寵物睡覺。</span></li>
       </ul>
       <details class="more">
         <summary>看更多：排行榜為什麼不會讓孩子放棄</summary>
@@ -743,7 +787,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
         <details><summary>在哪裡玩？要安裝嗎？</summary><p>手機、平板、電腦的瀏覽器都可以，不用安裝 App。畫面比較大的平板或電腦玩起來最舒服。</p></details>
         <details><summary>孩子會跟陌生人互動嗎？</summary><p>每週孩子會和同年級的 30 個左右小夥伴分成一個「同伴圈」，一起比排行、互相參觀寵物島，另外有全樂園前 50 名的排行。家長可以在後台孩子的卡片上關掉同伴圈，老師也可以整班關掉。只看得到暱稱和自己捏的角色；遊戲裡沒有聊天，也不能互送東西。暱稱不要用真實姓名就好。想完全只看自己孩子的話，可以開一個家庭班。</p></details>
         <details><summary>學校老師可以拿來在班上用嗎？</summary><p>可以，開班一樣免費。詳細看「開班後台」那一頁，最下面有給老師的課堂用法。</p></details>
-        <details><summary>忘記密碼怎麼辦？</summary><p>請開班的老師或家長在後台幫忙重設。還沒有班的話，和爸媽連起來之後，可以在登入畫面按「忘記密碼？」寄信給爸媽重設，或在遊戲左上角的齒輪按「問題回報」告訴我們。</p></details>
+        <details><summary>忘記密碼怎麼辦？</summary><p>請開班的老師或家長在後台幫忙重設。還沒有班的話，和爸媽連起來之後，可以在登入畫面按「忘記密碼？」寄信給爸媽重設，或在遊戲左上角的齒輪按「問題回報」告訴我們。老師或家長自己忘記密碼，在後台登入頁按「忘記密碼？」，填 email 就會收到設新密碼的信。</p></details>
         <details><summary>有建議或發現錯誤，要怎麼告訴你們？</summary><p>遊戲裡左上角的齒輪有「問題回報」，哪裡卡住、哪裡不好玩、內容哪裡不對，或希望之後加什麼，都很歡迎留言。小四的內容也還在構思，很想聽聽大家的想法。</p></details>
       </div>
     </div>
@@ -756,12 +800,12 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:12px 16px 40p
 
 <script>
 // 頁籤：網址的 #quiz 這類 hash 會直接打開那一頁，方便單獨分享；沒有 JS 時全部展開。
-// 舊網址照樣能用：#park → 三座島、#parents → 安心與常問；#social #english #science 是三座島裡的段落，#teacher 在開班後台、#try 在安心與常問
+// 舊網址照樣能用：#park → 三座島、#parents → 安心與常問；#social #english #science #lab 是三座島裡的段落，#teacher 在開班後台、#try 在安心與常問
 (function () {
   document.documentElement.classList.add('js');
   var tabs = [].slice.call(document.querySelectorAll('[role=tab]'));
   var ids = tabs.map(function (t) { return t.getAttribute('aria-controls'); });
-  var SUB = { social: 'islands', english: 'islands', science: 'islands', teacher: 'class', try: 'safe' };
+  var SUB = { social: 'islands', english: 'islands', science: 'islands', lab: 'islands', teacher: 'class', try: 'safe' };
   var OLD = { park: 'islands', parents: 'safe' };
   function show(id) {
     if (ids.indexOf(id) < 0) id = ids[0];
