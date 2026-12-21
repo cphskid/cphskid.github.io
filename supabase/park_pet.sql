@@ -69,6 +69,8 @@ alter table public.park_pets add column if not exists ate_at   timestamptz;
 alter table public.park_pets add column if not exists fed_any_at timestamptz;
 -- 在休息屋（2026-11-06 Chuck：夥伴多了島上管不動，要有休息屋的概念；不限隻數，照顧中的不能進去）
 alter table public.park_pets add column if not exists resting  boolean not null default false;
+-- 2026-12-21 問題回報 #154 貓咪：照顧中的也能進休息屋（打開寵物島就自己出來）；rested_at＝進去的時間，出來時餓和心情往後挪，在裡面不會餓、不會不開心
+alter table public.park_pets add column if not exists rested_at timestamptz;
 -- 怎麼來的：adopt 自己領養（佔領養名額）／egg 蛋孵出來的（過關的蛋、爸媽的神秘蛋，不佔名額）
 -- 2026-11-08 問題回報 #55：神秘蛋孵出起始夥伴時被算進領養名額，孩子等於少領一隻
 alter table public.park_pets add column if not exists via text not null default 'adopt';
@@ -485,7 +487,7 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
            public.park_pet_joy_now(p) as joy_pts
   )
   select jsonb_build_object(
-    'id', p.id, 'species', p.species, 'name', p.name, 'active', p.active, 'resting', p.resting and not p.active,
+    'id', p.id, 'species', p.species, 'name', p.name, 'active', p.active, 'resting', p.resting,
     'buff', case when p.buff_until > now() then p.buff end, 'buff_until', case when p.buff_until > now() then p.buff_until end,
     'xp', p.xp, 'stage', public.park_pet_stage(p.xp),
     'next_xp', case public.park_pet_stage(p.xp) when 1 then 12 when 2 then 40 else null end,
@@ -817,6 +819,24 @@ end;
 $$;
 
 -- 休息屋：p_rest true＝進去休息（不在島上走動），false＝出來玩。照顧中的那隻要留在身邊。
+-- 進出休息屋。照顧中的也能進（#154）：出來時把在裡面的時間從餓和心情扣回來（飼料、心情不會因為休息變差）
+create or replace function public.park_pet_rest_one(v public.park_pets, p_rest boolean)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_gap interval;
+begin
+  if coalesce(p_rest, false) then
+    if not v.resting then update public.park_pets set resting = true, rested_at = now() where id = v.id; end if;
+  elsif v.resting then
+    v_gap := case when v.rested_at is null then interval '0' else now() - v.rested_at end;
+    update public.park_pets
+       set resting = false, rested_at = null,
+           fed_at = case when v.active then least(now(), v.fed_at + v_gap) else v.fed_at end,
+           joy_at = case when v.active then least(now(), v.joy_at + v_gap) else v.joy_at end
+     where id = v.id;
+  end if;
+end;
+$$;
+
 create or replace function public.park_pet_rest(p_pet bigint, p_rest boolean)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_me uuid := public.current_student_id(); v public.park_pets;
@@ -824,8 +844,20 @@ begin
   if v_me is null then raise exception '請先登入學生帳號'; end if;
   select * into v from public.park_pets where id = p_pet and student_id = v_me;
   if v.id is null then raise exception '找不到這隻寵物'; end if;
-  if v.active and p_rest then raise exception '%', v.name || '是照顧中的夥伴，要留在你身邊喔'; end if;
-  update public.park_pets set resting = coalesce(p_rest, false) where id = p_pet;
+  perform public.park_pet_rest_one(v, p_rest);
+  return public.park_pet_state(v_me) || jsonb_build_object('did', 'rest');
+end;
+$$;
+
+-- 大家都去休息／大家都出來玩（#154）
+create or replace function public.park_pet_rest_all(p_rest boolean)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id(); v public.park_pets;
+begin
+  if v_me is null then raise exception '請先登入學生帳號'; end if;
+  for v in select * from public.park_pets where student_id = v_me loop
+    perform public.park_pet_rest_one(v, p_rest);
+  end loop;
   return public.park_pet_state(v_me) || jsonb_build_object('did', 'rest');
 end;
 $$;
@@ -1211,7 +1243,7 @@ revoke all on function
   public.park_pet_joy_now(public.park_pets, timestamptz), public.park_pet_add_joy(bigint, int), public.park_pet_play(text),
   public.park_pet_grant(uuid), public.park_pet_state(uuid, jsonb), public.park_pet_name_ok(text),
   public.park_pet_mine(uuid), public.park_pet_me(), public.park_pet_adopt(text, text),
-  public.park_pet_slots(uuid), public.park_pet_swap(bigint), public.park_pet_rest(bigint, boolean),
+  public.park_pet_slots(uuid), public.park_pet_swap(bigint), public.park_pet_rest(bigint, boolean), public.park_pet_rest_all(boolean), public.park_pet_rest_one(public.park_pets, boolean),
   public.park_pet_feed(text), public.park_pet_pat(), public.park_pet_rename(text, bigint),
   public.park_pet_class_quiet(text), public.park_pet_set_class_quiet(text, boolean),
   public.park_pet_bowl_eat(uuid), public.park_pet_bowl_fill(),
@@ -1223,7 +1255,7 @@ revoke all on function
   from public, anon, authenticated;
 grant execute on function
   public.park_pet_me(), public.park_pet_adopt(text, text), public.park_pet_feed(text), public.park_pet_swap(bigint),
-  public.park_pet_rest(bigint, boolean), public.park_pet_fish(int), public.park_pet_water(text, boolean), public.park_pet_harvest(text),
+  public.park_pet_rest(bigint, boolean), public.park_pet_rest_all(boolean), public.park_pet_fish(int), public.park_pet_water(text, boolean), public.park_pet_harvest(text),
   public.park_pet_bake(text, boolean, boolean, text), public.park_pet_bait(), public.park_pet_sell(text), public.park_pet_pat(), public.park_pet_play(text), public.park_pet_rename(text, bigint),
   public.park_pet_class_quiet(text), public.park_pet_set_class_quiet(text, boolean), public.park_pet_bowl_fill()
   to authenticated;
