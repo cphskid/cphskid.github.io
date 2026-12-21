@@ -486,6 +486,7 @@ function stopScene() {
   loadQ.length = 0;
   ball = null;
   deco = null;
+  tryTheme = null;      // #157：試套風格時直接關掉寵物島，下次打開地面是自己的風格、樹卻還是試套的
   sceneTimers.forEach(clearTimeout);
   sceneTimers = [];
   clearTimeout(talkTimer);
