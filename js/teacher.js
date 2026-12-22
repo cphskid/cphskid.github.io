@@ -150,45 +150,44 @@ function ask({ title, body = '', fields = [], ok = '確定', danger = false, onO
 // 樂園大門的「我是老師／家長」登入框也連到這裡（teacher.html?forgot=1）。
 const URLQ = new URLSearchParams(location.search);
 let WANT_FORGOT = URLQ.has('forgot');
-// 從信裡的連結回來（?pwreset=1）：已經登入，但要先設好新密碼、重新登入，才能用後台。
-// 記在 localStorage，重新整理或關掉再開也一樣要先改；改好或按「取消並登出」才清掉。
-const PW_KEY = 'park-staff-pw-must';
-let pwMust = false;
-const mustSetPw = () => { try { return localStorage.getItem(PW_KEY) === '1'; } catch { return pwMust; } };
-const setMustPw = (on) => { pwMust = on; try { on ? localStorage.setItem(PW_KEY, '1') : localStorage.removeItem(PW_KEY); } catch { /* 無痕模式：只記在這一頁 */ } };
-if (URLQ.has('pwreset')) setMustPw(true);
-if (WANT_FORGOT || URLQ.has('pwreset')) history.replaceState(null, '', location.pathname);
+const LINK_EXPIRED = URLQ.has('expired');   // 信裡的連結過期或用過了，staff-reset-link 轉回來
+// 從信裡的連結回來（?setpw=<token>）：還沒登入，只給看「設定新密碼」；送出後由伺服器改密碼，再用新密碼登入。
+// （12/21 版是先用 recovery 連結登入、再在瀏覽器改，iPhone 上會出現 Auth session missing，12/22 改掉）
+const SETPW = /^[0-9a-f]{48}$/.test(URLQ.get('setpw') ?? '') ? URLQ.get('setpw') : null;
+try { localStorage.removeItem('park-staff-pw-must'); } catch { /* 舊版留下的記號，清掉就好 */ }
+if (WANT_FORGOT || SETPW || URLQ.has('pwreset')) history.replaceState(null, '', location.pathname);
+let setpwDone = false;
 function renderSetPassword() {
   $('#tabs').hidden = true; $('#hero').hidden = true; $('#who').hidden = true;
   $('#logout').hidden = true; $('#help').hidden = true; $('#mailbox').hidden = true;
   view.innerHTML = `<section class="panel narrow">
     <div class="hello"><img src="img/admin/av-teacher.webp" alt=""><div>
-    <h2>設定新密碼</h2><p class="lead">${esc(who.email ?? '')}<br>先設一組新密碼，設好以後請用新密碼重新登入一次。</p></div></div>
+    <h2>設定新密碼</h2><p class="lead">設一組新密碼，設好以後用 email 和新密碼登入。</p></div></div>
     <form class="form" id="newpw" novalidate>
       <label>新密碼（至少 8 個字）<input name="pw" type="password" autocomplete="new-password"></label>
       <label>再打一次<input name="pw2" type="password" autocomplete="new-password"></label>
       <p class="msg" hidden></p>
       <button class="btn go" type="submit">設定新密碼</button>
-      <button type="button" class="link" data-cancel>取消並登出</button>
+      <button type="button" class="link" data-cancel>不改了，回登入</button>
     </form>
   </section>`;
   const f = $('#newpw');
   f.elements.pw.focus();
-  $('[data-cancel]').onclick = async () => { setMustPw(false); await auth.logout(); who = { kind: 'guest' }; renderLogin('已經登出，原本的密碼沒有改。'); };
+  $('[data-cancel]').onclick = () => { setpwDone = true; renderLogin('原本的密碼沒有改。'); };
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = $('.msg', f), pw = f.elements.pw.value;
-    const bad = pw.length < 8 ? `密碼至少要 8 個字（現在 ${pw.length} 個）` : pw !== f.elements.pw2.value ? '兩次打的不一樣' : '';
+    const bad = pw.length < 8 ? `密碼至少要 8 個字（現在 ${pw.length} 個）` : pw.length > 72 ? '密碼太長了，72 個字以內' : pw !== f.elements.pw2.value ? '兩次打的不一樣' : '';
     if (bad) { msg.textContent = bad; msg.hidden = false; return; }
     const b = $('button[type=submit]', f); b.disabled = true; b.textContent = '設定中…';
     try {
-      const { error } = await auth.db.auth.updateUser({ password: pw });
-      if (error) throw new Error(/same|different/i.test(error.message) ? '新密碼跟原本的一樣，換一組' : error.message);
-      setMustPw(false);
-      try { await auth.db.rpc('park_staff_links_done'); } catch { /* 信裡的連結不能再用；沒裝這支也不影響 */ }
-      await auth.logout();
+      const r = await auth.staffSetPassword(SETPW, pw);
+      setpwDone = true;
+      try { await auth.logout(); } catch { /* 本來就沒登入 */ }
       who = { kind: 'guest' };
       renderLogin('新密碼設好了，請用 email 和新密碼登入。');
+      const em = $('#login')?.elements.email;
+      if (em && r.email) { em.value = r.email; $('#login').elements.pw.focus(); }
     } catch (err) { msg.textContent = err.message; msg.hidden = false; b.disabled = false; b.textContent = '設定新密碼'; }
   });
 }
@@ -196,7 +195,7 @@ function renderForgot(email = '') {
   $('#tabs').hidden = true; $('#hero').hidden = true;
   view.innerHTML = `<section class="panel narrow">
     <div class="hello"><img src="img/admin/av-teacher.webp" alt=""><div>
-    <h2>忘記密碼</h2><p class="lead">打開班帳號的 email，我們會寄一封信給你。按信裡的按鈕就能設一組新密碼。</p></div></div>
+    <h2>忘記密碼</h2><p class="lead">${LINK_EXPIRED ? '信裡的連結已經過期或用過了。' : ''}打開班帳號的 email，我們會寄一封信給你。按信裡的按鈕就能設一組新密碼。</p></div></div>
     <form class="form" id="forgot" novalidate>
       <label>email<input name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@school.edu.tw" value="${esc(email)}"></label>
       <p class="msg" hidden></p>
@@ -300,11 +299,11 @@ function renderLogin(note = '') {
 
 // ---------- 開始 ----------
 async function start() {
+  if (SETPW && !setpwDone) return renderSetPassword();
   who = await auth.me().catch(() => ({ kind: 'guest' }));
   if (who.kind === 'student') return renderLogin('這台裝置現在登入的是學生（' + esc(who.nickname) + '）。要用老師帳號，請直接在下面登入，學生會被登出。');
   if (who.kind !== 'staff') return renderLogin();
   if (who.active === false) return renderLogin('這個帳號已經被管理員停用了。');
-  if (mustSetPw()) return renderSetPassword();
   who.role = await auth.staffRole();   // 註冊時選的老師／家長；舊帳號是 null，照開的班猜
   $('#who').innerHTML = `<span><b>${esc(who.display_name)}</b><small>${who.is_admin ? '管理員' : who.role === 'parent' ? '家長' : who.role === 'teacher' ? '老師' : '老師／家長'}</small></span>`;
   $('#who').hidden = false;
@@ -333,7 +332,7 @@ function setPage(want, write = true) {
   if (write) history.replaceState(null, '', '#' + hashOf());
 }
 const hashOf = () => (tab === 'kids' ? `kids/${kidsSub}` : tab === 'admin' ? `admin/${adminSub}` : tab);
-function go(want) { if (who?.kind !== 'staff' || mustSetPw()) return; setPage(want); paintTabs(); return show(); }
+function go(want) { if (who?.kind !== 'staff') return; setPage(want); paintTabs(); return show(); }
 
 // 右上「？」選單：重看導覽、使用指南、問題回報、功能建議、聯繫園長
 const helpMenu = $('#helpmenu');

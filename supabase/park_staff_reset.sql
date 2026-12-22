@@ -4,8 +4,8 @@
 --   1. 專案沒設自訂 SMTP，內建信只寄得到 Supabase 專案成員；
 --   2. 內建連結有效時間全站共用（mailer_otp_exp，1 小時），不能單獨拉長。
 -- 做法：我們自己發一個隨機 token（只存 sha256），信走 park_mail_send（Resend）。
--- 點信裡的連結 → Edge Function staff-reset-link 檢查 token → 當場向 Supabase 要一條新的 recovery 連結 → 302 轉過去，
--- 回到 teacher.html?pwreset=1 時已經登入，但後台只給看「設定新密碼」，設好會登出、請他用新密碼重新登入。
+-- 點信裡的連結 → Edge Function staff-reset-link 檢查 token → 302 到 teacher.html?setpw=<token>（還沒登入），
+-- 畫面只有「設定新密碼」；送出時 POST 給同一支 Edge Function，在伺服器改密碼，再請他用新密碼登入（見檔尾 2026-12-22 改版）。
 --
 -- 三個入口：
 --   park_staff_forgot(email)                自己按「忘記密碼」（anon 可叫；1 天有效；限次數；不透露帳號存不存在）
@@ -127,3 +127,31 @@ returns void language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.park_staff_links_done() from public, anon;
 grant execute on function public.park_staff_links_done() to authenticated;
+
+-- 2026-12-22 改版：不再靠「點連結先登入、瀏覽器再改密碼」（iPhone 上會遇到 Auth session missing）。
+-- 現在點連結只檢查、帶到 teacher.html?setpw=<token>；按「設定新密碼」時由 Edge Function 直接在伺服器改密碼。
+-- 只檢查連結還能不能用（不算次數）
+create or replace function public.park_staff_link_check(p_token text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.park_staff_reset_links
+    where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex') and expires_at > now() and uses < max_uses)
+$$;
+revoke all on function public.park_staff_link_check(text) from public, anon, authenticated;
+grant execute on function public.park_staff_link_check(text) to service_role;
+
+-- 真的要改密碼了：連結有效就回 {user_id, email}，並把這個人所有還沒用完的連結作廢（無效回 null）
+create or replace function public.park_staff_link_take(p_token text)
+returns jsonb language plpgsql security definer set search_path = public, auth as $$
+declare v public.park_staff_reset_links; v_mail text;
+begin
+  select * into v from public.park_staff_reset_links
+   where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex') for update;
+  if v.id is null or v.expires_at < now() or v.uses >= v.max_uses then return null; end if;
+  select u.email into v_mail from auth.users u where u.id = v.user_id;
+  if v_mail is null then return null; end if;
+  update public.park_staff_reset_links set uses = max_uses, last_used_at = now()
+   where user_id = v.user_id and uses < max_uses and expires_at > now();
+  return jsonb_build_object('user_id', v.user_id, 'email', v_mail);
+end $$;
+revoke all on function public.park_staff_link_take(text) from public, anon, authenticated;
+grant execute on function public.park_staff_link_take(text) to service_role;
