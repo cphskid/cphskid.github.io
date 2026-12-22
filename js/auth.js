@@ -471,6 +471,16 @@ export const forgot = {
 };
 // 老師／家長忘記密碼：寄「設定新密碼」連結到自己的 email（supabase/park_staff_reset.sql，不說帳號存不存在）
 export const staffForgot = (email) => call('park_staff_forgot', { p_email: email.trim() });
+// 信裡連結帶回來的 token（teacher.html?setpw=）＋新密碼 → Edge Function 在伺服器改密碼，不用先登入
+export async function staffSetPassword(token, password) {
+  let r, j = null;
+  try {
+    r = await fetch(P.url + '/functions/v1/staff-reset-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: token, password }) });
+    j = await r.json();
+  } catch { throw new Error('連不上伺服器，檢查一下網路再試一次'); }
+  if (!r.ok || !j?.ok) throw new Error(j?.error || '密碼沒有改成功，請再試一次');
+  return j;   // { ok, email }
+}
 export const parent = {
   me:          () => parentcall('park_parent_me'),
   code:        () => parentcall('park_parent_code'),
