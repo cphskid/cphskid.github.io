@@ -226,3 +226,42 @@ revoke all on function public.museum_halls(), public.museum_find_list(), public.
   public.museum_me(), public.museum_shelf_save(jsonb), public.museum_coin_sources(uuid), public.museum_earned_stamps(uuid)
   from public, anon, authenticated;
 grant execute on function public.museum_track(text), public.museum_me(), public.museum_shelf_save(jsonb) to authenticated;
+
+-- =============================================================================
+-- 2026-12-25 動手展台改成小遊戲（先試：ch5 引水大師、ch3 大員商船）：每一關每一趟記一筆，之後統計大家玩的狀況
+--   museum_game_log(game, level, result, stars, ms, tries, meta)
+--     game：canal／trade；result：win（過關）、fail（時間用完沒過）、quit（沒過就離開）
+--     tries：引水＝按了幾次放水、商船＝開了幾趟船；meta：這一趟發生過什麼（沖垮幾次、往上坡幾次…）
+--   一個學生 10 分鐘最多 60 筆；讀統計直接查表（管理員用 SQL）
+-- =============================================================================
+create table if not exists public.museum_game_runs (
+  id          bigserial primary key,
+  student_id  uuid not null references public.students(id) on delete cascade,
+  game        text not null check (game ~ '^[a-z]{2,12}$'),
+  level       int  not null check (level between 0 and 20),
+  result      text not null check (result in ('win', 'fail', 'quit')),
+  stars       int  not null default 0 check (stars between 0 and 3),
+  ms          int  not null default 0 check (ms >= 0),
+  tries       int  not null default 0 check (tries >= 0),
+  meta        jsonb not null default '{}'::jsonb,
+  at          timestamptz not null default now()
+);
+create index if not exists museum_game_runs_game on public.museum_game_runs (game, level, at);
+create index if not exists museum_game_runs_student on public.museum_game_runs (student_id, at);
+alter table public.museum_game_runs enable row level security;
+revoke all on public.museum_game_runs from public, anon, authenticated;
+
+create or replace function public.museum_game_log(p_game text, p_level int, p_result text, p_stars int, p_ms int, p_tries int, p_meta jsonb)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id();
+begin
+  if v_me is null or p_game is null or p_game !~ '^[a-z]{2,12}$' or p_result not in ('win', 'fail', 'quit') then return; end if;
+  if (select count(*) from public.museum_game_runs r where r.student_id = v_me and r.at > now() - interval '10 minutes') >= 60 then return; end if;
+  insert into public.museum_game_runs (student_id, game, level, result, stars, ms, tries, meta)
+  values (v_me, p_game, greatest(0, least(20, coalesce(p_level, 0))), p_result, greatest(0, least(3, coalesce(p_stars, 0))),
+          greatest(0, least(3600000, coalesce(p_ms, 0))), greatest(0, least(999, coalesce(p_tries, 0))),
+          case when jsonb_typeof(p_meta) = 'object' and length(p_meta::text) < 2000 then p_meta else '{}'::jsonb end);
+end;
+$$;
+revoke all on function public.museum_game_log(text, int, text, int, int, int, jsonb) from public, anon;
+grant execute on function public.museum_game_log(text, int, text, int, int, int, jsonb) to authenticated;
