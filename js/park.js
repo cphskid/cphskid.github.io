@@ -75,6 +75,8 @@ function paintMuseumIsle() {
   const st = museumFac?.status;
   if (st === 'trial') lift.insertAdjacentHTML('beforeend', '<span class="flag">試營運</span>');
   else if (st === 'maintenance') lift.insertAdjacentHTML('beforeend', '<span class="flag maint">維修中</span>');
+  // 2026-12-27 Chuck：時光博物館上正式先標 Beta（還在收大家的回饋）
+  else if (st === 'open' || !st) lift.insertAdjacentHTML('beforeend', '<span class="flag beta">Beta</span>');
 }
 function enterMuseum() {
   const f = museumFac, w = account.current();

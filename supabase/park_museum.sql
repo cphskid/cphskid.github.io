@@ -11,10 +11,13 @@
 --                               t-12/48/96    時光長廊排好幾件
 --                               w-<工坊>      今天的工坊做完（一天記一次）
 --                               f-<寶物>      工坊找到寶物（museum_find_list 裡有的；同一個工坊一天最多 4 件）
---   museum_me()               學生：{done[], finds{寶物:次數}, shelf{格:寶物}, today{工坊:日期}}
+--                               v-<廳>        走進那一廳＝時光手帳蓋章（2026-12-27）
+--                               e-<廳>-<0..11> 點開看過那件展品（時光手帳「看過的展品」）
+--   museum_clip(game, key)    學生：收到一則報紙頭條（時光手帳的剪報，2026-12-27；以前只存在平板）
+--   museum_me()               學生：{done[], finds{寶物:次數}, shelf{格:寶物}, today{工坊:日期}, clips{遊戲:[頭條]}, played[玩過的小遊戲]}
 --   museum_shelf_save(jsonb)  學生：「我的特展」12 格擺什麼（只能擺自己有的寶物）
 --   museum_coin_sources(uuid) 樂園時光幣：展台 5、挑戰卡 3、長廊 12/48 件各 5、96 件 20、每種寶物第一次 3
---   museum_earned_stamps(uuid) 護照勳章：六枚（img/stamp/museum-*.webp）
+--   museum_earned_stamps(uuid) 護照勳章：八枚（img/stamp/museum-*.webp；12/27 加手帳集滿八章、博物館留言本）
 --
 -- 套用順序：park_coins.sql → park_passport.sql → 開拓者 island_pioneer.sql → 這份（重跑沒關係）
 
@@ -111,6 +114,10 @@ begin
     if not public.museum_cleared(v_me, v_hall) then return; end if;
     insert into public.museum_days (student_id, work, day) values (v_me, v_work, v_day) on conflict do nothing;
     return;
+  elsif v_item ~ '^v-(ch[1-7]|end)$' then
+    null;   -- 走進展廳就蓋章，不用條件（暗的展廳也算走進去過）
+  elsif v_item ~ '^e-(ch[1-7]|end)-([0-9]|1[01])$' then
+    null;   -- 看過展品（前端只在拿到那張圖鑑卡、點開彩色展品時送）
   elsif v_item like 'f-%' then
     select f.work into v_work from public.museum_find_list() f where f.find = v_item;
     if v_work is null then return; end if;
@@ -166,7 +173,8 @@ insert into public.park_coin_rates (code, amount, note) values
   ('museum_challenge', 3, '時光博物館：挑戰卡第一次過關'),
   ('museum_line',      5, '時光博物館：時光長廊排好 12、48 件'),
   ('museum_line_all', 20, '時光博物館：時光長廊 96 件全部排好'),
-  ('museum_find',      3, '時光博物館：工坊每種寶物第一次找到')
+  ('museum_find',      3, '時光博物館：工坊每種寶物第一次找到'),
+  ('museum_stamps',   10, '時光博物館：時光手帳八個章都蓋到')
 on conflict (code) do nothing;
 
 create or replace function public.museum_coin_sources(p_student uuid)
@@ -180,7 +188,11 @@ language sql stable security definer set search_path = public, pg_temp as $$
          case when p.item like 'x-%' then '時光博物館：動手展台'
               when p.item like 'c-%' then '時光博物館：挑戰卡'
               else '時光博物館：時光長廊' end
-    from public.museum_progress p where p.student_id = p_student
+    from public.museum_progress p where p.student_id = p_student and p.item ~ '^[xct]-'
+  union all
+  -- 2026-12-27 時光手帳八個章蓋滿
+  select 'museum:stamps8', public.park_coin_rate('museum_stamps'), '時光博物館：時光手帳八個章都蓋到了'
+   where (select count(*) from public.museum_progress p where p.student_id = p_student and p.item like 'v-%') >= 8
   union all
   select 'museum:' || m.find, public.park_coin_rate('museum_find'), '時光博物館：工坊找到新寶物'
     from public.museum_finds m where m.student_id = p_student;
@@ -190,6 +202,15 @@ $$;
 insert into public.park_facilities (code, zone, name, status, description, sort)
 values ('time_museum', 'village', '時光博物館', 'open', '八個展廳＝島嶼開拓者八章：拿到的圖鑑卡變展品，過章打開動手展台，考古、工藝坊、沉船打撈每天找寶物布置特展。在樂園地圖上的小島進去（/museum/）。', 11)
 on conflict (code) do update set name = excluded.name, description = excluded.description;
+
+-- 博物館留言本的勳章（park_survey.sql 的 park_survey_stamps；還沒裝問卷那份就沒有）
+create or replace function public.museum_survey_stamps(p_student uuid)
+returns setof text language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if to_regprocedure('public.park_survey_stamps(uuid,text)') is null then return; end if;
+  return query execute 'select * from public.park_survey_stamps($1, $2)' using p_student, 'time_museum';
+end;
+$$;
 
 create or replace function public.museum_earned_stamps(p_student uuid)
 returns setof text language sql stable security definer set search_path = public, pg_temp as $$
@@ -204,7 +225,12 @@ returns setof text language sql stable security definer set search_path = public
   union all
   select 'wreck' where exists (select 1 from public.museum_finds m where m.student_id = p_student and m.find in ('f-bell', 'f-astrolabe'))
   union all
-  select 'curator' where (select count(*) from jsonb_object_keys(coalesce((select s.shelf from public.museum_shelf s where s.student_id = p_student), '{}'::jsonb))) >= 12;
+  select 'curator' where (select count(*) from jsonb_object_keys(coalesce((select s.shelf from public.museum_shelf s where s.student_id = p_student), '{}'::jsonb))) >= 12
+  union all
+  select 'notebook' where (select count(*) from public.museum_progress p where p.student_id = p_student and p.item like 'v-%') >= 8
+  union all
+  -- 博物館留言本（park_survey.sql）；還沒裝問卷那份就跳過
+  select x from public.museum_survey_stamps(p_student) x;
 $$;
 update public.park_facilities
    set stamps_fn = 'museum_earned_stamps', coins_fn = 'museum_coin_sources',
@@ -217,13 +243,15 @@ insert into public.park_stamps (facility, code, name, hint, art, sort, kind, rar
   ('time_museum', 'dig',      '小小考古學家', '集齊三片繩紋陶片，修好一個陶罐',       'img/stamp/museum-dig.webp',      3, 'clear',   'silver'),
   ('time_museum', 'craft',    '部落小學徒',   '跟長輩學會編籐籃、搗小米、織布',       'img/stamp/museum-craft.webp',    4, 'clear',   'silver'),
   ('time_museum', 'wreck',    '深海打撈員',   '從沉船撈到稀有的船鐘或航海星盤',       'img/stamp/museum-wreck.webp',    5, 'egg',     'silver'),
-  ('time_museum', 'curator',  '小小策展人',   '把「我的特展」12 格全部擺滿',          'img/stamp/museum-curator.webp',  6, 'collect', 'gold')
+  ('time_museum', 'curator',  '小小策展人',   '把「我的特展」12 格全部擺滿',          'img/stamp/museum-curator.webp',  6, 'collect', 'gold'),
+  ('time_museum', 'notebook', '時光手帳收藏家', '走進八個展廳，把時光手帳的章蓋滿',     'img/stamp/museum-notebook.webp', 7, 'collect', 'silver'),
+  ('time_museum', 'survey',   '博物館小顧問', '在博物館留言本寫下你的想法',           'img/stamp/museum-survey.webp',   8, 'story',   'bronze')
 on conflict (facility, code) do update set name = excluded.name, hint = excluded.hint, art = excluded.art,
   sort = excluded.sort, kind = excluded.kind, rarity = excluded.rarity;
 
 -- ---------- 權限 ----------
 revoke all on function public.museum_halls(), public.museum_find_list(), public.museum_cleared(uuid, text), public.museum_track(text),
-  public.museum_me(), public.museum_shelf_save(jsonb), public.museum_coin_sources(uuid), public.museum_earned_stamps(uuid)
+  public.museum_me(), public.museum_shelf_save(jsonb), public.museum_coin_sources(uuid), public.museum_earned_stamps(uuid), public.museum_survey_stamps(uuid)
   from public, anon, authenticated;
 grant execute on function public.museum_track(text), public.museum_me(), public.museum_shelf_save(jsonb) to authenticated;
 
@@ -265,3 +293,81 @@ end;
 $$;
 revoke all on function public.museum_game_log(text, int, text, int, int, int, jsonb) from public, anon;
 grant execute on function public.museum_game_log(text, int, text, int, int, int, jsonb) to authenticated;
+
+-- =============================================================================
+-- 2026-12-27 時光手帳＋博物館留言本（Chuck：上正式前先補筆記本和問卷讓大家回饋）
+--   手帳：v-<廳> 走進展廳蓋章、e-<廳>-<k> 看過展品（都走 museum_track）、剪報 museum_clips
+--   留言本：樂園共用問卷 park_survey.sql 的 museum-v1（後台 管理 → 問卷 看結果）；要先套 park_survey.sql
+-- =============================================================================
+-- 2026-12-27 時光手帳的剪報：每個小遊戲收到過哪些頭條（以前只存在平板的 localStorage）
+create table if not exists public.museum_clips (
+  student_id  uuid not null references public.students(id) on delete cascade,
+  game        text not null check (game ~ '^[a-z]{2,12}$'),
+  key         text not null check (key ~ '^[a-z0-9@_-]{1,40}$'),
+  at          timestamptz not null default now(),
+  primary key (student_id, game, key)
+);
+alter table public.museum_clips enable row level security;
+revoke all on public.museum_clips from public, anon, authenticated;
+
+create or replace function public.museum_clip(p_game text, p_key text)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id();
+begin
+  if v_me is null or p_game !~ '^[a-z]{2,12}$' or p_key !~ '^[a-z0-9@_-]{1,40}$' then return; end if;
+  if (select count(*) from public.museum_clips c where c.student_id = v_me) >= 400 then return; end if;
+  insert into public.museum_clips (student_id, game, key) values (v_me, p_game, p_key) on conflict do nothing;
+end;
+$$;
+
+-- museum_me 多回 clips（剪報）、played（玩過的小遊戲，留言本「哪裡看不懂」的選項）
+create or replace function public.museum_me()
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'clips', coalesce((select jsonb_object_agg(g.game, g.keys) from (select c.game, jsonb_agg(c.key order by c.at) keys from public.museum_clips c
+                        where c.student_id = public.current_student_id() group by c.game) g), '{}'::jsonb),
+    'played', coalesce((select jsonb_agg(distinct r.game) from public.museum_game_runs r where r.student_id = public.current_student_id()), '[]'::jsonb),
+    'done',  coalesce((select jsonb_agg(p.item) from public.museum_progress p where p.student_id = public.current_student_id()), '[]'::jsonb),
+    'finds', coalesce((select jsonb_object_agg(m.find, m.n) from public.museum_finds m where m.student_id = public.current_student_id()), '{}'::jsonb),
+    'shelf', coalesce((select s.shelf from public.museum_shelf s where s.student_id = public.current_student_id()), '{}'::jsonb),
+    'today', coalesce((select jsonb_object_agg(d.work, to_char(d.day, 'YYYY-MM-DD')) from public.museum_days d
+                        where d.student_id = public.current_student_id() and d.day = (now() at time zone 'Asia/Taipei')::date), '{}'::jsonb));
+$$;
+revoke all on function public.museum_clip(text, text), public.museum_me() from public, anon;
+grant execute on function public.museum_clip(text, text), public.museum_me() to authenticated;
+
+-- 博物館留言本：走過 3 廳、玩過 1 個小遊戲才能寫（沒逛就來領幣的擋掉）
+create or replace function public.museum_survey_gate(p_student uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select (select count(*) from public.museum_progress p where p.student_id = p_student and p.item like 'v-%') >= 3
+     and exists (select 1 from public.museum_game_runs r where r.student_id = p_student);
+$$;
+revoke all on function public.museum_survey_gate(uuid) from public, anon, authenticated;
+
+do $do$
+begin
+  if to_regclass('public.park_surveys') is null then raise notice '還沒套 park_survey.sql，博物館留言本先略過'; return; end if;
+  insert into public.park_surveys (code, facility, kind, title, thanks, reward, stamp, gate_fn, locked, questions) values
+    ('museum-v1', 'time_museum', 'test', '博物館留言本', '謝謝你！你說的話我都記下來了，博物館會越變越好玩。', 30, 'survey', 'museum_survey_gate',
+     '先去逛 3 個展廳、玩一個展台小遊戲，再回來跟我說好不好玩！',
+     $j$[
+       {"id": "fun", "type": "face", "q": "時光博物館好玩嗎？", "goal": "點一個表情"},
+       {"id": "fav", "type": "pick", "q": "哪一廳最好玩？", "goal": "點你最喜歡的", "from": "halls",
+        "extra": [{"id": "all", "label": "都喜歡", "icon": "💛"}]},
+       {"id": "stuck", "type": "yesno", "q": "有沒有哪裡看不懂、不知道要做什麼？", "goal": "點「有」或「沒有」",
+        "then": {"type": "pick", "multi": true, "from": "played", "q": "是哪裡？可以點好幾個", "goal": "點完按「好了」",
+                 "extra": [{"id": "work", "label": "考古、工藝坊、沉船工坊", "icon": "⛏️"}, {"id": "line", "label": "時光長廊", "icon": "🖼️"},
+                           {"id": "book", "label": "時光手帳", "icon": "📒"}, {"id": "way", "label": "不知道要去哪裡", "icon": "🧭"}]}},
+       {"id": "words", "type": "pick", "q": "畫面上的字……", "goal": "點一個",
+        "options": [{"id": "much", "label": "太多了看不完", "icon": "😵"}, {"id": "ok", "label": "剛剛好", "icon": "👍"},
+                    {"id": "more", "label": "可以再多一點", "icon": "📖"}]},
+       {"id": "more", "type": "pick", "multi": true, "max": 2, "q": "你還想在博物館看到什麼？", "goal": "最多點 2 個，再按「好了」",
+        "options": [{"id": "paper", "label": "更多好笑報紙", "icon": "📰"}, {"id": "game", "label": "更多小遊戲", "icon": "🎮"},
+                    {"id": "hall", "label": "新的展廳", "icon": "🏛️"}, {"id": "hard", "label": "更難的關卡", "icon": "⭐"},
+                    {"id": "shelf", "label": "布置我的特展", "icon": "🖼️"}, {"id": "own", "label": "我有別的想法", "icon": "✏️", "write": 30}]},
+       {"id": "say", "type": "text", "q": "還有什麼想跟博物館說的嗎？", "goal": "可以打字，也可以跳過", "max": 100, "optional": true}
+     ]$j$::jsonb)
+  on conflict (code) do update set facility = excluded.facility, kind = excluded.kind, title = excluded.title, thanks = excluded.thanks,
+    reward = excluded.reward, stamp = excluded.stamp, gate_fn = excluded.gate_fn, locked = excluded.locked, questions = excluded.questions;
+end
+$do$;
