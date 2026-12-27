@@ -7,6 +7,7 @@ import * as auth from './auth.js';
 import { headHtml } from './traveller.js';
 import { renderGuide, startTour, tourSeen } from './teacher-guide.js';
 import { renderQuiz } from './teacher-quiz.js';
+import { paintLevels } from './teacher-levels.js';
 import { renderSurveys } from './teacher-survey.js';
 import { resultHtml } from './quiz-items.js';
 import { rememberCode, pendingCode, setPendingCode, normCode, redeemPending, renderParent } from './teacher-parent.js';
@@ -40,7 +41,7 @@ let onlyAttention = false;
 let byName = false;                           // 全班總覽：預設有在玩的排前面，可切回依名字
 let tab = 'home';
 // 頁籤（2026-11-05 後台整併）：首頁／孩子／測驗卷／設定＋管理員「管理」。使用指南、問題回報、寄信給孩子是不在頁籤上的頁
-const TABS = ['home', 'kids', 'quiz', 'settings', 'admin'];
+const TABS = ['home', 'kids', 'levels', 'quiz', 'settings', 'admin'];
 const PAGES = [...TABS, 'guide', 'feedback', 'news'];
 const OLD_TAB = { classes: 'home', play: 'kids/play' };   // 舊網址、舊公告的「去看看」按鈕
 let kidsSub = 'ov';        // 孩子頁：ov 總覽 / play 每天玩多久
@@ -377,6 +378,7 @@ async function show() {
     if (tab === 'admin') await renderAdmin();
     else if (tab === 'feedback') await renderFeedback();
     else if (tab === 'kids') await renderKids();
+    else if (tab === 'levels') await renderLevels();
     else if (tab === 'settings') await renderSettings();
     else if (tab === 'news') await renderNews();
     else if (tab === 'guide') renderGuide(view, { onTour: async () => { await go('home'); startTour(true); } });
@@ -560,6 +562,45 @@ async function renderKids() {
   $('[data-letter]').onclick = () => go('news');
   if (kidsSub === 'play') return renderPlay();
   await paintOverview(c);
+}
+
+// =============================================================================
+// 關卡對照：課本單元 → 遊戲裡的哪一關 → 班上／孩子過了沒（js/teacher-levels.js）
+// =============================================================================
+async function renderLevels() {
+  await loadClasses();
+  if (who.is_admin && !allClasses) allClasses = await auth.admin.classes().catch(() => []);
+  // 公共交誼廳不是真的班，這頁不列
+  const others = (allClasses ?? []).filter((x) => x.code !== LOUNGE && !classes.some((c) => c.code === x.code) && x.members > 0);
+  if (!classes.some((c) => c.code === active) && !others.some((c) => c.code === active)) active = classes[0]?.code ?? others[0]?.code ?? null;
+  if (!active) {
+    view.innerHTML = `<section class="panel"><div class="head">${h2('passport', '關卡對照')}</div><div class="empty"><img src="img/admin/tick-empty.webp" alt=""><p>還沒有班級。先到「首頁」開一個班，或輸入孩子給你的家長碼。</p>
+      <button class="btn" data-home>回首頁</button></div></section>`;
+    $('[data-home]').onclick = () => go('home');
+    return;
+  }
+  const c = classes.find((x) => x.code === active) ?? others.find((x) => x.code === active);
+  view.innerHTML = `<section class="panel">
+    <div class="head">${h2('passport', '關卡對照')}<button class="ghost small" data-print>列印</button></div>
+    <p class="lead">課本上到哪一課，就看那個單元可以玩哪一關。${c.kind === 'home' ? '' : '按人數看是哪幾個孩子。'}</p>
+    ${classPicker(others)}
+    <div id="lv-body"><p class="loading"><img src="img/tick/map.webp" alt="">整理過關紀錄中…</p></div></section>`;
+  wirePicker(view, renderLevels);
+  $('[data-print]').onclick = () => print();
+  const box = $('#lv-body');
+  const kids = await auth.teacher.levels(c.code);
+  if (!box.isConnected || c.code !== active) return;   // 讀取中換了班或分頁
+  paintLevels(box, {
+    cls: c, kids, dlg,
+    // 有自己老師細節頁的遊戲（跟全班總覽的「細節頁 ›」同一頁）
+    detail: (code) => {
+      const base = {
+        island_pioneer: IS_DEV ? '/Taiwan-island/dev/teacher.html' : '/Taiwan-island/teacher.html',
+        science_warrior: `${BASE}animal/`,
+      }[code];
+      return base ? `${base}?teacher&class=${encodeURIComponent(c.code)}` : null;
+    },
+  });
 }
 
 // =============================================================================
@@ -1485,7 +1526,7 @@ const NEWS_KINDS = [
 ];
 const NEWS_LINKS = [['', '不用'], ['shop-month', '商店本月限定'], ['shop-event', '商店活動分頁'], ['repair', '時光修理站'], ['wear', '換裝間'], ['pet', '寵物島'], ['lab', '時光實驗室'], ['quiz', '時光試煉島'], ['xtree', '大聖誕樹（聖誕活動）']];
 // 只寄給大人時，按鈕帶去後台的哪一頁
-const STAFF_LINKS = [['', '不用'], ['tab:home', '後台：首頁'], ['tab:kids', '後台：孩子'], ['tab:kids/play', '後台：每天玩多久'], ['tab:quiz', '後台：測驗卷'], ['tab:settings', '後台：設定'], ['tab:guide', '後台：使用指南'], ['url:./#map', '樂園地圖'],
+const STAFF_LINKS = [['', '不用'], ['tab:home', '後台：首頁'], ['tab:kids', '後台：孩子'], ['tab:levels', '後台：關卡對照'], ['tab:kids/play', '後台：每天玩多久'], ['tab:quiz', '後台：測驗卷'], ['tab:settings', '後台：設定'], ['tab:guide', '後台：使用指南'], ['url:./#map', '樂園地圖'],
   ['tab:classes', '後台：我的班級（舊）'], ['tab:play', '後台：遊玩紀錄（舊）']];
 const NEWS_AUD = [
   { id: 'student', name: '小朋友', tip: '在樂園地圖上看到（下面選出現方式）' },
@@ -1706,13 +1747,13 @@ async function paintInsights(days = insDays) {
           ${NOW_SLOTS.includes(r.slot) ? '<td>—</td><td>—</td>' : `<td>${pctPill(r.done, r.started)}</td><td>${esc(stuckTxt(r.stuck)) || '—'}</td>`}<td class="num">${r.mistakes ?? '—'}</td></tr>`).join('') || '<tr><td colspan="6">還沒有人玩</td></tr>'}</tbody></table></div>
       <p class="tip">現在篇（漁村、小鎮…）沒有「過關」，看開始人數就好。</p>
     </details>
-    ${a.animal?.length ? `<details class="fold" open><summary><h3>時光動物祕境：每一關卡在哪</h3></summary>
+    ${a.animal?.length ? `<details class="fold" open><summary><h3>時光祕境島：每一關卡在哪</h3></summary>
       <div class="tablewrap"><table class="adm">
         <thead><tr><th>關卡</th><th class="num">開始</th><th class="num">過關</th><th>過關率</th><th>沒過的人停在</th><th class="num">平均失誤</th><th class="num">過關要多久</th></tr></thead>
         <tbody>${a.animal.map((r) => `<tr><td><b>${esc(r.label)}</b></td><td class="num">${r.started}</td><td class="num">${r.done}</td><td>${pctPill(r.done, r.started)}</td>
           <td>${esc(stuckTxt(r.stuck)) || '—'}${r.steps ? `<small class="sub">共 ${r.steps} 步</small>` : ''}</td><td class="num">${r.misses ?? '—'}</td>
           <td class="num">${r.sec ? `${Math.round(r.sec / 60)} 分鐘` : '—'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="tip">每一步是什麼，在老師細節頁（時光動物祕境的「細節頁 ›」）的「每一關：大家卡在哪」。過關要多久是中位數。</p>
+      <p class="tip">每一步是什麼，在老師細節頁（時光祕境島的「細節頁 ›」）的「每一關：大家卡在哪」。過關要多久是中位數。</p>
     </details>` : ''}
     <details class="fold"><summary><h3>守護異世界：大家停在哪一關</h3>${stopped.length ? `<small>最多人停住：${esc(stopped[0].name)}（${stopped[0].stopped} 人）</small>` : ''}</summary>
       ${stopped.length ? `<p class="tip">「停住」＝打到這關就沒有再往後、也還沒過。人多的關可能太難。</p>

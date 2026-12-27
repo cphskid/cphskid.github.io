@@ -205,6 +205,7 @@ export const teacher = {
   saveClass:      (code, name, grade, kind) => call('park_save_class', { p_code: code, p_name: name, p_grade: grade, p_kind: kind }),
   setFacilities:  (code, list) => call('park_set_class_facilities', { p_code: code, p_facilities: list }),
   overview:       (code) => call('park_class_overview', { p_code: code }),
+  levels:         (code) => call('park_level_progress', { p_code: code }),   // supabase/park_levels.sql
   setOpen:        (code, open) => call('class_set_open', { p_code: code, p_open: open }),
   regenerateCode: (code) => call('class_regenerate_code', { p_code: code }),
   resetPassword:  (id, pw) => call('park_reset_password', { p_student: id, p_password: pw }),

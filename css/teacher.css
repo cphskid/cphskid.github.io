@@ -707,3 +707,35 @@ tr.old td{opacity:.6}
 .pwnote{margin:6px 0 10px;padding:8px 12px;border-radius:12px;background:#fff3c4;border:2px solid var(--gold)}
 /* 沒登入（登入、忘記密碼、設定新密碼）時頁籤、頁首按鈕要真的藏起來：.tabs/.ghost 的 display 會蓋掉 hidden */
 #tabs[hidden],#hero[hidden],#who[hidden],#logout[hidden],#help[hidden],#mailbox[hidden]{display:none!important}
+
+/* 關卡對照（js/teacher-levels.js） */
+.lv-segs{display:flex;gap:10px 22px;flex-wrap:wrap;margin:12px 0}
+.lv-seg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lv-seg>span{font:900 14px/1 var(--f-body);color:var(--wood)}
+.lv-seg button{min-height:36px;padding:7px 14px;border:2px solid var(--cream-2);border-radius:99px;background:#fff;font:700 14px/1 var(--f-body);color:var(--ink);cursor:pointer}
+.lv-seg button.on{background:#fff6d6;border-color:var(--gold)}
+.lv-sum{margin:0 0 10px}
+.lv-unit{display:grid;grid-template-columns:220px 1fr;background:#fff;border:2px solid var(--cream-2);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.lv-unit header{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;background:#fdf3da;font-size:16px}
+.lv-unit ul{list-style:none;margin:0;padding:0 12px}
+.lv-unit li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px dashed #eadbbd}
+.lv-unit li:first-child{border-top:0}
+.lv-name{font-weight:700;font-size:15px}
+.lv-name a{color:#1d6aa0}
+.lv-name small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+.lv-state{white-space:nowrap;font-weight:700;font-size:14px;color:#a0714a}
+.lv-state.done{color:#2f7a1c;font-weight:900}
+.lv-state.played{color:#8a5a00}
+.lv-count{display:flex;align-items:center;gap:8px;min-height:36px;border:0;background:none;padding:0;cursor:pointer;white-space:nowrap;font:700 14px/1 var(--f-body);color:var(--ink)}
+.lv-count i{display:block;width:120px;height:10px;border-radius:9px;background:#eee3cb;overflow:hidden}
+.lv-count u{display:block;height:100%;background:#5cb847}
+.lv-count span{min-width:6.5em;text-align:right;text-decoration:underline dotted}
+@media (max-width:640px){
+  .lv-unit{grid-template-columns:1fr}
+  .lv-unit header{flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  .lv-count i{width:48px}
+}
+@media print{
+  .bar,.hero,.tabs,.classtabs,.all-cls,.lv-seg button:not(.on),#toast{display:none!important}
+  .lv-unit{break-inside:avoid}
+}
