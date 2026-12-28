@@ -207,6 +207,8 @@ function gearHtml(got) {
   return `<div class="xhat"><span>寵物島的夥伴頭上戴：</span>${opt('hat', '聖誕帽')}${star !== null ? opt('star', star ? `發光星星 <b class="xhat-lock">🔒 ${md} 才能戴</b>` : '發光星星', star) : ''}${opt('none', '不戴')}</div>`;
 }
 
+// 2026-12-28 Chuck：活動一結束（台灣 1/1 起，snow.on() 變 false）大樹、樹島、進度條、村莊樹卡、聖誕卡全部收起來；
+// 伺服器 ended（結束後 14 天）不再拿來顯示。雪花換時光幣、已拿的層禮物和頭飾照舊（跟顯示無關）。
 // 地圖上村莊島的那棵樹（亮的部分從下往上長）
 function treeArt(cls = '') {
   const { lv, pct } = treeLevel();
@@ -218,7 +220,7 @@ function treeArt(cls = '') {
 export function paintMapTree(lift, hasIsle = false) {
   document.querySelectorAll('.xtree.map').forEach((el) => el.remove());
   const art = lift?.querySelector('img.art');
-  const show = !!(lift && tree()?.tiers && (st.on || st.ended));
+  const show = !!(lift && tree()?.tiers && st.on);
   if (art) {
     art.dataset.orig ??= art.getAttribute('src');
     const want = show ? 'img/l-01-xmas.webp' : art.dataset.orig;
@@ -261,7 +263,7 @@ function bulbsHtml() {
 let isle = null;
 // cfg＝data/park.json 的 map.xtree_isle {left, top, width}（地圖座標，放 #isles 圖層，跟著鏡頭縮放）；沒有就不畫
 export function paintTreeIsle(layer, cfg, { canClick = () => true } = {}) {
-  const show = !!(layer && cfg && tree()?.tiers && (st.on || st.ended));
+  const show = !!(layer && cfg && tree()?.tiers && st.on);
   if (!show) { isle?.remove(); isle = null; return; }
   if (!isle || !isle.isConnected) {
     isle = document.createElement('button');
@@ -281,7 +283,7 @@ export function paintTreeIsle(layer, cfg, { canClick = () => true } = {}) {
 // 進度條放在「冒險地圖」木牌底下（跟著木牌大小變），點了打開玩法說明
 export function paintTreeBar(sign, { onLook } = {}) {
   const t = tree();
-  const show = !!(sign && t?.tiers && (st.on || st.ended));
+  const show = !!(sign && t?.tiers && st.on);
   let bar = document.getElementById('xtree-bar');
   if (!show) { bar?.remove(); return; }
   if (!bar) {
@@ -305,7 +307,7 @@ let barLook = null;
 // 聖誕卡（js/xcard.js）：暱稱、旅人樣子、怎麼去寵物島由 park.js 告訴這裡（snow.js 不直接讀帳號）
 let cardCtx = () => null;
 export function setCardCtx(fn) { cardCtx = fn; }
-export const canCard = () => !!cardCtx() && !!(st?.on || st?.ended);
+export const canCard = () => !!cardCtx() && !!st?.on;
 export async function openCard(extra = {}) {
   const base = cardCtx();
   if (!base) return;
@@ -317,7 +319,7 @@ export async function openCard(extra = {}) {
 let tveil = null;
 export function openTree({ onLook } = {}) {
   const t = tree();
-  if (!t?.tiers) return;
+  if (!t?.tiers || !st?.on) return;   // 活動結束後舊公告的「去看大樹」也不再打開
   tveil?.remove();
   const look = onLook ?? barLook;
   const { lv } = bulbState(true);
@@ -352,7 +354,7 @@ export function openTree({ onLook } = {}) {
 // 村莊卡片裡的大樹說明卡
 export function treeHtml() {
   const t = tree();
-  if (!t?.tiers || !(st.on || st.ended)) return '';
+  if (!t?.tiers || !st.on) return '';
   const { lv } = treeLevel(true);
   const next = t.tiers[lv];
   const got = new Set(t.got ?? []);
