@@ -908,6 +908,8 @@ if (FW) {
   world.insertBefore(dusk, fwCv);
   const night = () => document.body.classList.toggle('fw-night', FW.active() && FW.isNight());
   night(); setInterval(night, 60000);
+  let litT = 0;
+  addEventListener('park:fw-burst', () => { dusk.classList.add('lit'); clearTimeout(litT); litT = setTimeout(() => dusk.classList.remove('lit'), 260); });
   world.addEventListener('click', (e) => {
     if (dragged || !mapFree() || e.target.closest('button, a, input, .isle, #hud > *, [role="dialog"]')) return;
     FW.tap(e.clientX, e.clientY);

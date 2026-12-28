@@ -97,6 +97,7 @@
     });
     parts.push({ x, y, vx: 0, vy: 0, life: 0, max: 0.35, c: col, g: 0, drag: 0, flash: (o.size || 1) * Math.min(W(), H()) * 0.18 });
     snd('SE-207', o.gain ?? 0.8);
+    dispatchEvent(new CustomEvent('park:fw-burst'));   // 大地圖夜間：天空跟著亮一下
     if (!reduced() && Math.random() < 0.5) setTimeout(() => snd('SE-208', (o.gain ?? 0.8) * 0.6), 280);
     run();
   }
