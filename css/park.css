@@ -2471,8 +2471,10 @@ body.sports-on #petroom .pisle .view{visibility:hidden}
 @media (max-height:480px){.sp-trophy img{width:80px;height:80px}.sp-mapimg{height:110px}.sp-goalbar{bottom:calc(env(safe-area-inset-bottom) + 8px);font-size:14px;padding:6px 10px}.sp-jumpbtn{bottom:calc(env(safe-area-inset-bottom) + 8px);width:72px;height:72px;font-size:24px}}
 
 /* 全站聖誕煙火（js/fireworks.js）：17:00～24:00 夜間大秀時海面暗一點（只在大地圖） */
-.fw-dusk{position:absolute;inset:0;pointer-events:none;background-color:rgba(12,16,60,.5);opacity:0;transition:opacity 1.5s}
+/* 2026-12-28 Chuck：整個島暗暗的、放煙火也亮不起來 → 只壓暗上方天空，島和海面幾乎不變暗；每放一發，天空跟著亮一下 */
+.fw-dusk{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(12,16,60,.42),rgba(12,16,60,.16) 38%,rgba(12,16,60,.04) 70%,rgba(12,16,60,0));opacity:0;transition:opacity 1.5s}
 body.fw-night[data-scene="map"] .fw-dusk{opacity:1}
+body.fw-night[data-scene="map"] .fw-dusk.lit{opacity:.25;transition:opacity .12s}
 #gear-menu #fw-btn[aria-pressed="false"]{opacity:.7}
 /* 共用活動排行榜（js/boards.js，2026-12-03）：遊戲裡的榜視窗、開始畫面前 3 名小卡、班級排行「活動」分頁 */
 .bd-veil{position:fixed;inset:0;z-index:130;background:rgba(10,40,70,.55);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);-webkit-user-select:none;user-select:none}
