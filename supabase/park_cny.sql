@@ -260,7 +260,8 @@ begin
     insert into public.park_student_stamps (student_id, facility, stamp) values (v_me, 'events', 'cny27-pokeking') on conflict do nothing;
     v_extra := jsonb_build_object('king', true);
   end if;
-  return public.park_cny_me() || jsonb_build_object('poke', g || jsonb_build_object('hole', p_hole, 'how', v_how, 'lines', to_jsonb(v_new)) || v_extra);
+  -- 戳到的放 got（poke 是整塊板子的狀態，不能蓋掉）
+  return public.park_cny_me() || jsonb_build_object('got', g || jsonb_build_object('hole', p_hole, 'how', v_how, 'lines', to_jsonb(v_new)) || v_extra);
 end;
 $$;
 

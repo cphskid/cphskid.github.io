@@ -2586,10 +2586,10 @@ body.fw-night[data-scene="map"] .fw-dusk.lit{opacity:.25;transition:opacity .12s
 /* 全站大花燈（大樹小島那格 map.xtree_isle、村莊卡片） */
 .clamp{position:relative;display:inline-block;width:64px;aspect-ratio:360/512}
 .clamp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
-.clamp .cl-dim{filter:grayscale(.7) brightness(.7) saturate(.6)}
+.clamp .cl-dim{filter:grayscale(.55) brightness(.82) saturate(.7)}
 .clamp .cl-lit{clip-path:inset(calc(100% - var(--lit)) 0 0 0)}
 .clamp.big{width:80px;flex:none}
-.clamp.isle{display:block;width:100%}
+.clamp.isle{display:block;width:62%;margin:0 auto}
 .clamp .fw{position:absolute;width:40%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 0 6%,transparent 7%),repeating-conic-gradient(#ffe066 0 6deg,transparent 6deg 30deg);animation:xfw 1.8s ease-out infinite;opacity:0;pointer-events:none}
 .clamp .fw.a{left:-20%;top:-15%}.clamp .fw.b{right:-25%;top:0;animation-delay:.6s}.clamp .fw.c{left:30%;top:-30%;animation-delay:1.2s}
 .clamp.lit-all::after{content:'';position:absolute;left:50%;top:50%;width:90%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.55),rgba(255,214,120,0) 65%);animation:xb-tw 1.8s ease-in-out infinite;pointer-events:none}

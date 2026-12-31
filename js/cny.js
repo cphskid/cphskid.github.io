@@ -58,7 +58,7 @@ function showConverted() {
 export function petButtons() {
   if (!on()) return '';
   return `<div class="snow-dock cny-dock">
-    <button type="button" data-cny-poke aria-label="戳戳樂"><img src="img/cny/poke/hole.webp" alt=""><b>戳戳樂</b>${canPokeToday() ? '<i class="dot"></i>' : ''}</button>
+    <button type="button" data-cny-poke aria-label="戳戳樂"><img src="img/cny/poke/board.webp" alt=""><b>戳戳樂</b>${canPokeToday() ? '<i class="dot"></i>' : ''}</button>
     <button type="button" data-cny-run aria-label="${NAME}"><img src="img/cny/ski/nian.webp" alt=""><b>年獸峰</b></button>
     <span class="snow-bal cny">${HB}<b>${st.balance}</b></span>
   </div>`;
@@ -126,7 +126,7 @@ export function openPoke({ onGift } = {}) {
       : (i.poked ?? 0) >= 30 ? '30 個洞全部戳完了！你是戳戳樂大王！' : '今天戳過了，明天再來戳！';
     veil.innerHTML = `<div class="snow-box cny poke" role="dialog" aria-modal="true" aria-label="戳戳樂">
       <button class="x" data-close aria-label="關閉"></button>
-      <div class="head"><img src="img/cny/poke/hole.webp" alt=""><div><h2>羊年戳戳樂</h2>
+      <div class="head"><img src="img/cny/poke/board.webp" alt=""><div><h2>羊年戳戳樂</h2>
         <p>${md(st.starts)}～${md(st.ends)} 每天免費戳 1 個洞，洞是你自己挑的，每個洞都有獎！湊滿一整排（橫的 6 個或直的 5 個）多送 <b>5 個紅包</b>。頭獎是金羊花燈，猜猜它藏在哪？</p></div>
         <span class="snow-bal cny">${HB}<b>${st.balance}</b></span></div>
       <p class="note">${status}</p>
@@ -151,7 +151,7 @@ export function openPoke({ onGift } = {}) {
           paying = 0;
           set(r);
           sfx('SE-219');
-          const g = r.poke ?? {}, z = prizeOf(g);
+          const g = r.got ?? {}, z = prizeOf(g);
           const dup = g.dup;
           const back = dup ? [dup.coins ? `${dup.coins} 時光幣` : '', dup.hb ? `${dup.hb} 個紅包` : ''].filter(Boolean).join('和') : '';
           const where = g.kind === 'furn' ? (dup ? `你之前已經買過了，${back ? `買的 ${back}退還給你囉！` : ''}` : g.ref === 'acc-lion' ? '可以在下面選讓夥伴戴上！' : '已經放進寵物島的傢俱裡了。')

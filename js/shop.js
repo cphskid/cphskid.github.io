@@ -373,7 +373,7 @@ function paintShop(msg = null) {
   // 過年：聖誕衣服（衣服的 snow_price 一直在）回到「主角」分頁，活動分頁只放年貨大街的東西
   const ev = EV();
   const catOf = (x) => (x.cat === 'pet' && String(x.ref ?? x.code).startsWith('cook-') ? 'cook' : ev.cny && x.cat === 'event' && x.kind === 'wear' ? 'wear' : x.cat);
-  const evItem = (x) => !ev.cny || x.kind !== 'wear';
+  const evItem = (x) => !ev.cny || (x.kind !== 'wear' && /cny|acc-horns/.test(x.code));   // 紅包只換年貨大街的（聖誕的 12/31 前還在架上）
   if (tab === 'refund' && !refunds?.items?.length) tab = 'wear';
   const tabItems = tab === 'refund' ? [] : shop.items.filter((x) => catOf(x) === tab);
   // 主角分頁：上面一排小分類，下面照分類分段

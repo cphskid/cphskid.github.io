@@ -441,7 +441,7 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
           ctx.fillStyle = '#7d8796'; ctx.beginPath(); ctx.moveTo(-f.r, -f.r * .6); ctx.lineTo(f.r * .8, -f.r); ctx.lineTo(f.r, f.r * .5); ctx.lineTo(-f.r * .4, f.r); ctx.closePath(); ctx.fill();
           ctx.fillStyle = '#eef4fb'; ctx.fillRect(-f.r * .6, -f.r * .8, f.r * .9, f.r * .35); ctx.restore(); continue;
         }
-        ctx.fillStyle = f.c ?? '#ffffff'; ctx.globalAlpha = Math.min(1, f.t * 2); ctx.beginPath(); ctx.arc(f.x - camX, f.y - camY, f.r, 0, 7); ctx.fill();
+        ctx.fillStyle = f.c ?? (theme === 'cny' ? '#ffe7c2' : '#ffffff'); ctx.globalAlpha = Math.min(1, f.t * 2); ctx.beginPath(); ctx.arc(f.x - camX, f.y - camY, f.r, 0, 7); ctx.fill();
       }
       // 火焰：疊亮色，越新的越大越亮
       ctx.globalCompositeOperation = 'lighter';
