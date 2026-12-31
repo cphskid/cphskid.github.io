@@ -87,7 +87,7 @@ function gradeText(min, max) {
   return `${min ?? 1}–${max ?? 6} 年級`;
 }
 // 樂園裡不是設施、但算進遊玩統計的地方（park_play_fac：寵物島、聖誕活動，2026-11-27）
-const PARK_BADGE = { park: 'img/admin/park.webp', pet: 'img/ui/pet.webp', xmas: 'img/xmas/snow.webp' };
+const PARK_BADGE = { park: 'img/admin/park.webp', pet: 'img/ui/pet.webp', xmas: 'img/xmas/snow.webp', cny: 'img/cny/hb.webp' };
 function badgeOf(code) {
   if (PARK_BADGE[code]) return PARK_BADGE[code];
   const f = park.facilities.find((x) => x.code === code);
@@ -1524,7 +1524,7 @@ const NEWS_KINDS = [
   { id: 'balloon', name: '🎈 熱氣球布條',   tip: '天上飄過一次，特別的事才用', admin: true },
   { id: 'letter',  name: '✉️ 信差來信',     tip: '信鴿送到信箱，點了才打開' },
 ];
-const NEWS_LINKS = [['', '不用'], ['shop-month', '商店本月限定'], ['shop-event', '商店活動分頁'], ['repair', '時光修理站'], ['wear', '換裝間'], ['pet', '寵物島'], ['lab', '時光實驗室'], ['quiz', '時光試煉島'], ['xtree', '大聖誕樹（聖誕活動）']];
+const NEWS_LINKS = [['', '不用'], ['shop-month', '商店本月限定'], ['shop-event', '商店活動分頁'], ['repair', '時光修理站'], ['wear', '換裝間'], ['pet', '寵物島'], ['lab', '時光實驗室'], ['quiz', '時光試煉島'], ['xtree', '大聖誕樹（聖誕活動）'], ['lamp', '全站大花燈（過年活動）'], ['poke', '戳戳樂（過年活動）']];
 // 只寄給大人時，按鈕帶去後台的哪一頁
 const STAFF_LINKS = [['', '不用'], ['tab:home', '後台：首頁'], ['tab:kids', '後台：孩子'], ['tab:levels', '後台：關卡對照'], ['tab:kids/play', '後台：每天玩多久'], ['tab:quiz', '後台：測驗卷'], ['tab:settings', '後台：設定'], ['tab:guide', '後台：使用指南'], ['url:./#map', '樂園地圖'],
   ['tab:classes', '後台：我的班級（舊）'], ['tab:play', '後台：遊玩紀錄（舊）']];

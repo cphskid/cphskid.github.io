@@ -2330,28 +2330,28 @@ body.ski-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
 @keyframes xt-ping{40%{transform:translateY(-18px) scale(1.05)}}
 @media (prefers-reduced-motion: reduce){.xtree-isle .xb.on,.xtree-isle .xn.now,.xtree-isle .xstar,.xtree-isle .fw{animation:none}}
 /* 木牌下的點燈進度條（是木牌的小孩，木牌變大變小它跟著走） */
-#xtree-bar{position:absolute;left:50%;top:calc(100% - 4px);translate:-50% 0;pointer-events:auto;display:flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer;
+#xtree-bar,#lamp-bar{position:absolute;left:50%;top:calc(100% - 4px);translate:-50% 0;pointer-events:auto;display:flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer;
   background:#fff8e8;border:3px solid var(--wood,#8a5a2a);border-radius:999px;padding:4px 10px 4px 6px;box-shadow:0 4px 0 rgba(90,52,24,.35);font-family:var(--f-body,system-ui);color:#5a3418;min-height:44px}
-#xtree-bar img{width:26px;height:36px;object-fit:contain;flex:none}
-#xtree-bar .tx{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
-#xtree-bar .segs{display:flex;gap:3px}
-#xtree-bar .segs i{width:28px;height:10px;border-radius:5px;background:#e0d3bb;position:relative;overflow:hidden}
-#xtree-bar .segs i.done{background:#f0a020}
-#xtree-bar .segs i.now::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:#2fa84f}
-#xtree-bar .long,#xtree-bar .short{font:700 13px/1.2 var(--f-body,system-ui);color:#7a4a20;letter-spacing:0}
-#xtree-bar .long em{font-style:normal;font-weight:900;color:#2c7a3c}
-#xtree-bar .short{display:none}
-#xtree-bar .q{flex:none;width:24px;height:24px;border-radius:50%;background:#f0a020;color:#fff;display:grid;place-items:center;font:900 15px/1 var(--f-body,system-ui)}
+#xtree-bar img,#lamp-bar img{width:26px;height:36px;object-fit:contain;flex:none}
+#xtree-bar .tx,#lamp-bar .tx{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+#xtree-bar .segs,#lamp-bar .segs{display:flex;gap:3px}
+#xtree-bar .segs i,#lamp-bar .segs i{width:28px;height:10px;border-radius:5px;background:#e0d3bb;position:relative;overflow:hidden}
+#xtree-bar .segs i.done,#lamp-bar .segs i.done{background:#f0a020}
+#xtree-bar .segs i.now::after,#lamp-bar .segs i.now::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:#2fa84f}
+#xtree-bar .long,#xtree-bar .short,#lamp-bar .long,#lamp-bar .short{font:700 13px/1.2 var(--f-body,system-ui);color:#7a4a20;letter-spacing:0}
+#xtree-bar .long em,#lamp-bar .long em{font-style:normal;font-weight:900;color:#2c7a3c}
+#xtree-bar .short,#lamp-bar .short{display:none}
+#xtree-bar .q,#lamp-bar .q{flex:none;width:24px;height:24px;border-radius:50%;background:#f0a020;color:#fff;display:grid;place-items:center;font:900 15px/1 var(--f-body,system-ui)}
 @media (max-width:760px),(max-height:560px){
-  #xtree-bar{gap:6px;padding:3px 8px 3px 4px;min-height:40px}
-  #xtree-bar img{width:20px;height:28px}
-  #xtree-bar .segs i{width:16px;height:8px}
-  #xtree-bar .long{display:none}#xtree-bar .short{display:block}
-  #xtree-bar .q{width:20px;height:20px;font-size:13px}
+  #xtree-bar,  #lamp-bar{gap:6px;padding:3px 8px 3px 4px;min-height:40px}
+  #xtree-bar img,  #lamp-bar img{width:20px;height:28px}
+  #xtree-bar .segs i,  #lamp-bar .segs i{width:16px;height:8px}
+  #xtree-bar .long,  #lamp-bar .long{display:none}#xtree-bar .short{display:block}
+  #xtree-bar .q,  #lamp-bar .q{width:20px;height:20px;font-size:13px}
 }
 /* 手機橫拿：木牌在最上面中間，進度條改放木牌右邊，不往下蓋到島 */
 @media (max-height:560px){
-  #xtree-bar{left:auto;right:calc(100% + 8px);top:50%;translate:0 -50%}
+  #xtree-bar,  #lamp-bar{left:auto;right:calc(100% + 8px);top:50%;translate:0 -50%}
 }
 .xtree-help .lab{margin:14px 0 6px;font-weight:900;color:var(--wood,#8a5a2a)}
 .xtree-help .xhow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -2542,3 +2542,68 @@ body.fw-night[data-scene="map"] .fw-dusk.lit{opacity:.25;transition:opacity .12s
 /* 休息屋「大家都去休息／大家都出來玩」（#154） */
 .roster .lab .ro-all{float:right;margin-top:-4px}
 .ro-all-row{text-align:center;margin-top:10px}
+
+/* ---------- 2027 過年活動：紅包、戳戳樂、年獸峰、全站大花燈（js/cny.js、js/ski.js theme cny） ---------- */
+.snow-bal.cny{background:#b3261e;border-color:#ffd27a}
+.pisle .snow-dock.cny-dock{top:calc(env(safe-area-inset-top) + 330px)}
+.pisle .snow-dock.cny-dock button{border-color:#a3261b;background:#fff3e0;box-shadow:0 3px 0 #a3261b}
+.pisle .snow-dock.cny-dock button b{color:#a3261b}
+@media (max-width:720px){.pisle .snow-dock.cny-dock{top:auto;bottom:calc(env(safe-area-inset-bottom) + 270px)}}
+.snow-veil.cny{background:rgba(90,16,10,.62)}
+.snow-box.cny{background:linear-gradient(#fff8ec,#ffe9cf);border-color:#a3261b;box-shadow:0 6px 0 #a3261b}
+.snow-box.cny .head h2{color:#a3261b}
+.snow-box.cny .note{background:#fff0d6;color:#8a3a10}
+.snow-box.cny .lab{margin:12px 0 6px;font-weight:900;color:#a3261b}
+.snow-box.cny .btn.small{font-size:15px;padding:8px 14px}
+.snow-box.cny .btn.on{background:#ffd23f;animation:snow-glow 1.4s ease-in-out infinite}
+.snow-box.cny .row.end{display:flex;justify-content:flex-end;margin-top:8px}
+.snow-veil.ski.cny{background:#ff9a6b}
+.ski-intro.cny .how .ab{background:#ffe2c7}
+.snow-box.cny .ski-result{background:#fff0d6;color:#8a2a10}
+/* 戳戳樂：板子圖上中間那塊紅色區域放 6×5 個洞 */
+.poke-board{position:relative;width:min(440px,100%);margin:10px auto 0;aspect-ratio:760/793}
+.poke-board .pb-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.poke-board .pb-grid{position:absolute;left:19.5%;right:19.5%;top:23.3%;bottom:20%;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(5,1fr);gap:2.2%}
+.poke-board .ph{position:relative;border:0;padding:0;border-radius:18%;background:url(../img/cny/poke/hole.webp) center/100% 100% no-repeat;cursor:pointer;min-width:0;min-height:0;touch-action:manipulation;transition:transform .12s}
+.poke-board button.ph:hover{transform:scale(1.07)}
+.poke-board button.ph:active{transform:scale(.92)}
+.poke-board button.ph[data-no]{filter:saturate(.75) brightness(.92);cursor:default}
+.poke-board .pb-grid.paying button.ph{animation:snow-glow 1.4s ease-in-out infinite;filter:none}
+.poke-board .ph.open{background:url(../img/cny/poke/open.webp) center/100% 100% no-repeat;display:flex;align-items:center;justify-content:center;cursor:default}
+.poke-board .ph.open img{width:66%;height:66%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.poke-board .ph.open small{position:absolute;left:0;right:0;bottom:1px;text-align:center;font:900 10px/1 var(--f-body);color:#fff;text-shadow:0 1px 2px #5a0f08,0 0 3px #5a0f08}
+.poke-board .ph.line{box-shadow:0 0 0 2px #ffd23f}
+.poke-board .ph.top{box-shadow:0 0 0 3px #fff3b0,0 0 14px 4px rgba(255,214,90,.95)}
+.poke-board .ph.pop{animation:snow-pop .5s ease-out}
+.pz-left{display:flex;flex-wrap:wrap;gap:6px}
+.pz-left .pz{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid #f3d5b0;border-radius:12px;padding:3px 8px 3px 4px}
+.pz-left .pz img{width:30px;height:30px;object-fit:contain}
+.pz-left .pz small{font-size:12px;line-height:1.2;color:#6b3a1a}
+.pz-left .pz em{font-style:normal;margin-left:4px;color:#a3261b;font-weight:900}
+.pz-left .pz.top{border-color:#ffc53d;background:#fff6d6}
+/* 年獸峰島（大地圖，跟雪橇峰同一格） */
+.isle.nian-isle .snow-isle-tag{background:#c8281c}
+/* 全站大花燈（大樹小島那格 map.xtree_isle、村莊卡片） */
+.clamp{position:relative;display:inline-block;width:64px;aspect-ratio:360/512}
+.clamp img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.clamp .cl-dim{filter:grayscale(.7) brightness(.7) saturate(.6)}
+.clamp .cl-lit{clip-path:inset(calc(100% - var(--lit)) 0 0 0)}
+.clamp.big{width:80px;flex:none}
+.clamp.isle{display:block;width:100%}
+.clamp .fw{position:absolute;width:40%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff 0 6%,transparent 7%),repeating-conic-gradient(#ffe066 0 6deg,transparent 6deg 30deg);animation:xfw 1.8s ease-out infinite;opacity:0;pointer-events:none}
+.clamp .fw.a{left:-20%;top:-15%}.clamp .fw.b{right:-25%;top:0;animation-delay:.6s}.clamp .fw.c{left:30%;top:-30%;animation-delay:1.2s}
+.clamp.lit-all::after{content:'';position:absolute;left:50%;top:50%;width:90%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.55),rgba(255,214,120,0) 65%);animation:xb-tw 1.8s ease-in-out infinite;pointer-events:none}
+.isle.lamp-isle .plate{bottom:-14px}
+.lamp-isle.ping .lift{animation:xt-ping 1s ease-out 2}
+@media (prefers-reduced-motion: reduce){.clamp .fw,.clamp.lit-all::after,.poke-board .pb-grid.paying button.ph{animation:none}}
+#lamp-bar{background:#fff3e0;border-color:#a3261b}
+#lamp-bar .segs i.done{background:#e8473c}
+#lamp-bar .q{background:#e8473c}
+.xtree-card.cny h3{color:#a3261b}
+/* 夥伴頭飾：舞獅頭套比聖誕帽大一圈、羊角小一點 */
+.actor .body img.hat.lion{width:calc(var(--hw) * 1.35%);transform:translate(-50%,-62%) rotate(calc(var(--ht) * var(--f) * 1deg)) scaleX(var(--f))}
+.actor .body img.hat.horns{width:calc(var(--hw) * 1.1%);transform:translate(-50%,-70%) rotate(calc(var(--ht) * var(--f) * 1deg)) scaleX(var(--f))}
+/* 頭像框：戳戳樂、紅燈籠、元宵小幫手 */
+.av.fr-cnypoke{background:conic-gradient(#d8281c,#ffcf4a,#d8281c,#ffcf4a,#d8281c);box-shadow:0 0 calc(var(--av)*.1) rgba(255,190,80,.9),0 3px 6px rgba(0,0,0,.2)}
+.av.fr-cnylamp{background:linear-gradient(145deg,#ff6a4a,#c8181c 55%,#7a0c0a);box-shadow:0 0 calc(var(--av)*.12) rgba(255,120,80,.9),0 3px 6px rgba(0,0,0,.2)}
+.av.fr-cnystar{background:conic-gradient(#ffd84d,#ff7a4a,#ff3b6b,#ffd84d,#ffe9a0,#ffd84d);box-shadow:0 0 calc(var(--av)*.16) rgba(255,215,90,.95),0 3px 6px rgba(0,0,0,.2)}

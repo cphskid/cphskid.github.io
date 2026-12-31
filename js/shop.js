@@ -10,6 +10,12 @@ import * as traveller from './traveller.js';
 import * as passport from './passport.js';
 import { sfx } from './audio.js';
 import * as snow from './snow.js';
+import * as cny from './cny.js';
+// 商店「活動」分頁用哪種活動貨幣：聖誕活動開著用雪花；之後過年活動（js/cny.js）有資料就換成紅包「年貨大街」
+const EV = () => (cny.state() && !snow.on()
+  ? { cny: true, st: cny, IC: cny.HB, on: cny.on(), buy: auth.cny.buy, name: '紅包', sfx: 'SE-222' }
+  : { cny: false, st: snow, IC: snow.SNOW, on: snow.on(), buy: auth.snow.buy, name: '雪花結晶', sfx: 'SE-20' });
+const CNY_TAB = { id: 'event', name: '🧧 年貨大街', tip: '過年活動 1/21～2/20：可以用時光幣買，也可以用紅包換（金元寶推車、夥伴羊角只能用紅包換）。還沒開賣的可以先看，島的風格去寵物島按「裝扮」試套；買到的會一直留著' };
 import * as boards from './boards.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -83,6 +89,10 @@ function boing() {
 // 每日任務全部做完：雪花 +5、月曆多一次補開機會都在伺服器算（park_snow_sync／park_snow_makeups），
 // 這裡重讀雪花狀態，月曆的「補開」和雪花數字馬上變；有沒開到的格子就提醒一句（2026-12-04 Chuck 回報做完沒看到補開）
 function snowAfterDaily() {
+  // 過年活動：每日任務全做完紅包 +5、戳戳樂多一次補戳（park_cny_sync／park_cny_poke_info）
+  if (cny.on() && (st?.daily?.tasks ?? []).every((t) => t.claimed)) {
+    cny.refresh().then((s) => { if ((s?.poke?.info?.task_left ?? 0) > 0) setTimeout(() => hooks.toast('🧧 每日任務全部完成！紅包 +5，戳戳樂可以免費補戳 1 個洞'), 2600); });
+  }
   if (!snow.on() || !(st?.daily?.tasks ?? []).every((t) => t.claimed)) return;
   snow.refresh().then((s) => {
     const a = s?.advent;
@@ -354,13 +364,16 @@ export async function openShop(msg = null, startTab = null) {
   if (startTab) tab = startTab;
   tryOn = {}; pick = null;
   show('<div class="shop loading" role="dialog" aria-modal="true" aria-label="商店"><p>商店開門中…</p></div>');
-  try { [shop] = await Promise.all([auth.coins.shop(), snow.load(), loadRefunds()]); } catch (err) { show(`<div class="shop"><button class="x" data-close aria-label="關閉"></button><p class="note bad">${esc(err.message)}</p></div>`); return; }
+  try { [shop] = await Promise.all([auth.coins.shop(), snow.load(), cny.load(), loadRefunds()]); } catch (err) { show(`<div class="shop"><button class="x" data-close aria-label="關閉"></button><p class="note bad">${esc(err.message)}</p></div>`); return; }
   paintShop(msg);
 }
 
 function paintShop(msg = null) {
   // 食材攤：資料庫裡跟寵物點心一樣是 cat pet（ref cook-…），畫面另開一個分頁
-  const catOf = (x) => (x.cat === 'pet' && String(x.ref ?? x.code).startsWith('cook-') ? 'cook' : x.cat);
+  // 過年：聖誕衣服（衣服的 snow_price 一直在）回到「主角」分頁，活動分頁只放年貨大街的東西
+  const ev = EV();
+  const catOf = (x) => (x.cat === 'pet' && String(x.ref ?? x.code).startsWith('cook-') ? 'cook' : ev.cny && x.cat === 'event' && x.kind === 'wear' ? 'wear' : x.cat);
+  const evItem = (x) => !ev.cny || x.kind !== 'wear';
   if (tab === 'refund' && !refunds?.items?.length) tab = 'wear';
   const tabItems = tab === 'refund' ? [] : shop.items.filter((x) => catOf(x) === tab);
   // 主角分頁：上面一排小分類，下面照分類分段
@@ -369,7 +382,7 @@ function paintShop(msg = null) {
   if (wearTab && !kinds.some((k) => k.id === wearKind)) wearKind = 'all';
   const shown = (list) => (hideOwned ? list.filter((x) => !x.owned) : list);
   const items = wearTab ? shown(kinds.find((k) => k.id === wearKind).list) : tabItems;
-  const t = TABS.find((x) => x.id === tab);
+  const t = tab === 'event' && ev.cny ? CNY_TAB : TABS.find((x) => x.id === tab);
   const look = traveller.state()?.look ?? null;
   const wearing = Object.values(tryOn).map((c) => shop.items.find((x) => x.kind === 'wear' && x.code === c)).filter(Boolean);
   const last = pick && shop.items.find((x) => x.kind === 'wear' && x.code === pick);
@@ -390,9 +403,9 @@ function paintShop(msg = null) {
       ${art}
       <b>${esc(x.name)}</b><small>${esc(x.blurb)}${x.qty ? `・背包裡有 ${x.qty} 個` : ''}</small>
       ${own ? '<span class="have">已經有了</span>'
-        : x.soon ? `<button type="button" class="btn small coin" disabled title="${esc(x.soon)} 才開賣">${x.snow_only ? `${snow.SNOW}${x.snow}` : `${COIN}${x.price}`}・${esc(x.soon)} 開賣</button>`
-        : `${x.snow_only ? '' : `<button type="button" class="btn small coin" data-buy="${esc(x.code)}" ${st.balance < x.price ? 'disabled' : ''}>${COIN}${x.price}</button>`}${x.snow
-            ? `<button type="button" class="btn small coin snowbuy" data-snowbuy="${esc(x.code)}" ${(snow.state()?.balance ?? 0) < x.snow || !snow.on() ? 'disabled' : ''}>${snow.SNOW}<span>${x.snow}</span></button>` : ''}`}
+        : x.soon ? `<button type="button" class="btn small coin" disabled title="${esc(x.soon)} 才開賣">${x.snow_only ? `${ev.IC}${x.snow}` : `${COIN}${x.price}`}・${esc(x.soon)} 開賣</button>`
+        : `${x.snow_only ? '' : `<button type="button" class="btn small coin" data-buy="${esc(x.code)}" ${st.balance < x.price ? 'disabled' : ''}>${COIN}${x.price}</button>`}${x.snow && evItem(x)
+            ? `<button type="button" class="btn small coin snowbuy${ev.cny ? ' cny' : ''}" data-snowbuy="${esc(x.code)}" ${(ev.st.state()?.balance ?? 0) < x.snow || !ev.on ? 'disabled' : ''}>${ev.IC}<span>${x.snow}</span></button>` : ''}`}
     </div>`;
   };
   const left = (x) => { const h = Math.max(0, (new Date(x.until) - Date.now()) / 3600000); return h >= 1 ? `還可以退 ${Math.floor(h)} 小時` : `再 ${Math.max(1, Math.ceil(h * 60))} 分鐘就不能退`; };
@@ -428,8 +441,8 @@ function paintShop(msg = null) {
   show(`<div class="shop" role="dialog" aria-modal="true" aria-label="商店">
     <button class="x" data-close aria-label="關閉商店"></button>
     <div class="head"><h2><img src="img/ui/shop.webp" alt="">時空商店</h2>
-      <button type="button" class="bal" data-wallet aria-label="我的時光幣">${COIN}<b>${st.balance}</b></button>${tab === 'event' && snow.state() ? `<span class="snow-bal">${snow.SNOW}<b>${snow.state().balance}</b></span>` : ''}</div>
-    <nav class="tabs" role="tablist" aria-label="商品分類">${TABS.filter((x) => (x.id !== 'event' || shop.items.some((i) => i.cat === 'event')) && (x.id !== 'refund' || refunds?.items?.length)).map((x) => `<button type="button" role="tab" class="tab${x.id === tab ? ' on' : ''}" aria-selected="${x.id === tab}" data-tab="${x.id}">${x.name}${['month', 'event'].includes(x.id) && shop.items.some((i) => i.cat === x.id) ? '<i class="new">新</i>' : ''}</button>`).join('')}</nav>
+      <button type="button" class="bal" data-wallet aria-label="我的時光幣">${COIN}<b>${st.balance}</b></button>${tab === 'event' && ev.st.state() ? `<span class="snow-bal${ev.cny ? ' cny' : ''}">${ev.IC}<b>${ev.st.state().balance}</b></span>` : ''}</div>
+    <nav class="tabs" role="tablist" aria-label="商品分類">${TABS.map((x) => (x.id === 'event' && ev.cny ? CNY_TAB : x)).filter((x) => (x.id !== 'event' || shop.items.some((i) => catOf(i) === 'event')) && (x.id !== 'refund' || refunds?.items?.length)).map((x) => `<button type="button" role="tab" class="tab${x.id === tab ? ' on' : ''}" aria-selected="${x.id === tab}" data-tab="${x.id}">${x.name}${['month', 'event'].includes(x.id) && shop.items.some((i) => catOf(i) === x.id) ? '<i class="new">新</i>' : ''}</button>`).join('')}</nav>
     <p class="lead">${esc(t.tip)}</p>
     ${msg ? `<p class="note ${msg[0]}">${esc(msg[1])}</p>` : ''}
     <div class="body${doll ? ' with-doll' : ''}">${tab === 'refund' ? refundBody : `${doll}${wearTab ? filterBar : ''}<div class="grid">${items.length ? (wearTab ? wearGrid() : items.map(card).join('')) : `<p class="tip">${wearTab && hideOwned ? '這一類都買齊了！把「只看還沒有的」關掉就看得到。' : empty}</p>`}</div>`}</div>
@@ -467,9 +480,10 @@ function paintShop(msg = null) {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = `${x.snow} 確定換？`; return; }
       b.disabled = true;
       try {
-        shop = await auth.snow.buy(x.code);
-        snow.set({ balance: shop.snow });
-        sfx('SE-20');
+        const e2 = EV();
+        shop = await e2.buy(x.code);
+        e2.st.set({ balance: shop.snow });
+        sfx(e2.sfx);
         if (x.kind === 'wear') { traveller.gotItem(x.code); wearOn(x); }
         dispatchEvent(new CustomEvent('park:shop', { detail: { kind: x.kind ?? x.cat, code: x.code } }));
         paintShop(['ok', x.kind === 'wear' ? `換好了！去換裝間把「${x.name}」穿上吧。`

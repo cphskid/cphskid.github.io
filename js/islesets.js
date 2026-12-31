@@ -99,6 +99,18 @@ export const SETS = [
     ['xm-snowman', '雪人', 150, 36, 1.724, P('look', 'jump', 'cheer', '雪人先生你好！')],
     ['xm-arch', '花圈拱門', 180, 52, 1.282, P('look', 'cheer', 'look', '叮叮噹～')],
   ] },
+  // 2027 過年活動「年貨大街」（1/21～2/20 開賣，supabase/park_cny.sql）；價錢 0＝戳戳樂、大花燈送的或只能用紅包換
+  { id: 'cny', name: '年節廟埕', price: 400, how: '1/21 過年活動開賣', soon: '2027-01-21', items: [
+    ['cny-door', '春聯大門', 120, 52, 1.128, P('look', 'cheer', 'look', '春聯貼好了，好運進門！')],
+    ['cny-lanterns', '紅燈籠串', 100, 44, 1.22, P('look', 'cheer', 'look', '燈籠紅通通！')],
+    ['cny-skylantern', '小天燈', 80, 24, 2.069, P('look', 'jump', 'look', '新年願望飛上天～')],
+    ['cny-lion', '舞獅擺飾', 250, 52, 1.376, P('look', 'jump', 'cheer', '咚咚鏘！')],
+    ['cny-ricecake', '年糕小攤', 180, 54, 1.215, P('sniff', 'eat', 'chew', '年糕甜甜的！')],
+    ['cny-ingot', '金元寶推車', 0, 60, .813, P('look', 'cheer', 'look', '金元寶亮晶晶！')],
+    ['cny-minilamp', '小花燈', 0, 46, .883, P('look', 'cheer', 'look', '')],
+    ['cny-firecracker', '鞭炮花', 0, 38, 1.21, P('look', 'jump', 'look', '劈哩啪啦！')],
+    ['cny-goldsheep', '金羊花燈', 0, 50, 1.442, P('look', 'cheer', 'jump', '金羊花燈好漂亮！')],
+  ] },
 ];
 export const SET_ITEMS = SETS.flatMap((s) => s.items.map(([id, name, price, w, aspect, use]) => ({ id, name, price, w, aspect, use, set: s.id, soon: s.soon })));
 // 還沒開賣（臺灣時間的日期還沒到開賣日）

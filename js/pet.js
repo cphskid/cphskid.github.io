@@ -18,6 +18,7 @@ import * as W from './isleworld.js';
 import { SETS, SET_ITEMS, notYet, soonText } from './islesets.js';
 import * as games from './petgames.js';
 import * as snow from './snow.js';
+import * as cny from './cny.js';
 import { sfx } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -118,7 +119,7 @@ export async function load() {
   }
   // 商店買的傢俱（park_coins.sql 沒裝就沒有）
   bought = state ? await (api.furniture ?? auth.coins.furniture)().catch(() => []) : [];
-  if (state) await Promise.all([snow.load()]);   // 聖誕活動（park_snow.sql；沒裝或活動外就是 null，按鈕不出現）
+  if (state) await Promise.all([snow.load(), cny.load()]);   // 2027 過年活動（park_cny.sql）同樣沒開就不出現   // 聖誕活動（park_snow.sql；沒裝或活動外就是 null，按鈕不出現）
   if (state) await isle.load();      // 島的風格、島名、擺放（park_isle.sql 沒裝就只存在這台裝置）
   if (state?.granted?.length) news = state.granted;
   if (state?.hatched?.length) hatchQ = [...hatchQ, ...state.hatched.filter((c) => !hatchQ.includes(c))];
@@ -529,6 +530,7 @@ function openScene({ select, say: first } = {}) {
     <p class="hint">拖曳可以看整座島，兩指或滾輪放大縮小；按住寵物或蛋可以搬到別的地方</p>
     <div class="zoom" aria-label="放大縮小"><button type="button" data-zoom="1.25" aria-label="放大">＋</button><button type="button" data-zoom="0.8" aria-label="縮小">－</button></div>
     ${snow.petButtons()}
+    ${cny.petButtons()}
     <button type="button" class="sports-btn" data-sports aria-label="寵物運動會"><img src="img/sports/gate.webp" alt=""><b>運動會</b><i class="sp-beta-tag">Beta</i></button>
     <div class="dock"><div class="pals-s"></div><nav class="bar" aria-label="照顧"></nav></div>
     <div class="bagpop" hidden></div>
@@ -579,6 +581,16 @@ function openScene({ select, say: first } = {}) {
     if (g?.kind === 'pet') { try { state = await api.me(); } catch { /* 下次再讀 */ } }
     paintSnowDock();
   } }));
+  // 過年活動：戳戳樂、年獸峰（js/cny.js；年獸峰跟雪橇峰同一支 js/ski.js）
+  $('[data-cny-poke]', layer)?.addEventListener('click', () => cny.openPoke({ onGift: async (g) => {
+    if (g?.kind === 'furn') bought = await (api.furniture ?? auth.coins.furniture)().catch(() => bought);
+    if (g?.kind === 'pet') { try { state = await api.me(); } catch { /* 下次再讀 */ } }
+    paintSnowDock();
+  } }));
+  $('[data-cny-run]', layer)?.addEventListener('click', async () => {
+    const { openSki } = await import('./ski.js');
+    openSki({ pet: myPet() ?? petById(selected), theme: 'cny', onClose: paintSnowDock });
+  });
   $('[data-sports]', layer)?.addEventListener('click', async () => {
     const { openSports } = await import('./sports.js');
     openSports({ pets: state?.pets ?? [], selected: myPet()?.id ?? selected });
@@ -1015,7 +1027,7 @@ for (const x of SET_ITEMS) {
   FURN_NAME[x.id] = x.name;
   if (x.price) SHOP_FURN[x.id] = x.price;
   if (notYet(x.soon)) LOCK_TXT[x.id] = soonText(x.soon);
-  else if (!x.price) LOCK_TXT[x.id] = '雪花結晶兌換';
+  else if (!x.price) LOCK_TXT[x.id] = x.set === 'cny' ? ({ 'cny-ingot': '紅包兌換', 'cny-minilamp': '大花燈第 2 層', 'cny-firecracker': '大花燈第 3 層' }[x.id] ?? '戳戳樂') : '雪花結晶兌換';
   USE[x.id] = x.use;
   if (x.id.startsWith('house-')) HOUSES.push(x.id);
 }
@@ -1368,7 +1380,13 @@ function paintDeco() {
 }
 // 雪花數字、月曆紅點跟著更新（按鈕本身留著，事件不用重綁）
 function paintSnowDock() {
-  const box = $('.snow-dock', layer);
+  const cb = $('.cny-dock', layer);
+  if (cb) {
+    const b = $('.snow-bal b', cb); if (b) b.textContent = cny.state()?.balance ?? 0;
+    const dot = $('[data-cny-poke] .dot', cb);
+    if (dot && !cny.canPokeToday()) dot.remove();
+  }
+  const box = $('.snow-dock:not(.cny-dock)', layer);
   if (!box) return;
   const b = $('.snow-bal b', box); if (b) b.textContent = snow.state()?.balance ?? 0;
   const s = snow.state(), open = new Set((s?.advent?.opened ?? []).map((x) => x.day));
@@ -1376,6 +1394,7 @@ function paintSnowDock() {
   if (dot && !(s?.advent?.today > 0 && !open.has(s.advent.today))) dot.remove();
 }
 addEventListener('park:snow', () => { paintSnowDock(); actors.forEach(dress); });
+addEventListener('park:cny', () => { paintSnowDock(); actors.forEach(dress); });
 function toolIcon(id) {
   const kind = W.kindOf(id);
   if (kind === 'tile') return `<img src="img/pet/furniture/${id}.webp" alt="">`;
@@ -2193,11 +2212,13 @@ function dress(a) {
   a.el.setAttribute('aria-label', `${p.name}（${m === 'quiet' ? '上課時間在休息' : MOOD[m]}）`);
   $('.tag', a.el).textContent = p.name;
   // 全站大聖誕樹：第 2 層聖誕帽、第 4 層發光星星頭飾（js/snow.js headGear；孩子在大樹說明裡選戴哪個或不戴）
-  const hat = $('.body .hat', a.el), gear = snow.headGear();
+  // 2027 過年：戳戳樂的舞獅頭套、年貨大街的小羊角（js/cny.js headGear 沒選這兩個就照聖誕的）
+  const hat = $('.body .hat', a.el), gear = cny.headGear();
   if (hat && hat.dataset.gear !== gear) hat.remove();
   if (gear && hat?.dataset.gear !== gear) {
     $('.body', a.el).insertAdjacentHTML('beforeend', gear === 'star'
       ? '<span class="hat star" data-gear="star" hidden><i></i><img src="img/xmas/star-band.webp" alt=""></span>'
+      : cny.gearSrc(gear) ? `<img class="hat ${gear}" data-gear="${gear}" src="${cny.gearSrc(gear)}" alt="" hidden>`
       : '<img class="hat" data-gear="hat" src="img/xmas/hat.webp" alt="" hidden>');
     fitHat(a);
   }

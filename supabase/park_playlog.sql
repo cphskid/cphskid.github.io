@@ -119,6 +119,7 @@ returns text language sql immutable set search_path = public, pg_temp as $$
   select case when p_facility <> 'park' then p_facility
               when p_place = 'pet' then 'pet'
               when p_place in ('ski', 'advent') then 'xmas'
+              when p_place in ('nian', 'poke') then 'cny'      -- 2027 過年活動：年獸峰、戳戳樂（park_cny.sql）
               else 'park' end;
 $$;
 
@@ -197,6 +198,7 @@ returns text language sql stable security definer set search_path = public, pg_t
   select case when p_code = 'park' then '樂園大廳'
               when p_code = 'pet' then '寵物島'
               when p_code = 'xmas' then '聖誕活動'
+              when p_code = 'cny' then '過年活動'
               else coalesce((select f.name from public.park_facilities f where f.code = p_code), p_code) end;
 $$;
 

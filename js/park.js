@@ -11,6 +11,7 @@ import * as news from './news.js';
 import * as install from './install.js';
 import * as parent from './parent.js';
 import * as snow from './snow.js';
+import * as cny from './cny.js';
 import { facilityStatus, db, wish, quiz } from './auth.js';
 import * as snd from './audio.js';
 import * as playlog from './playlog.js';
@@ -221,6 +222,8 @@ news.init({
     if (link === 'wear') return traveller.open();
     if (link === 'pet') return pet.open();
     if (link === 'xtree') { lookTree(); return snow.openTree({ onLook: lookTree }); }
+    if (link === 'lamp') { lookLamp(); return cny.openLamp({ onLook: lookLamp }); }
+    if (link === 'poke') return cny.openPoke({ onGift: (g) => pet.snowGift(g) });
     if (link === 'shop-month') return shop.openShop(null, 'month');
     if (link === 'shop-event') return shop.openShop(null, 'event');
     const z = zones.get(String(link).replace(/^zone:/, ''));
@@ -829,12 +832,34 @@ const SNOW_NAME = '雪橇峰';   // 暫定名，Chuck 選定再換
 let snowIsle = null;
 function lookTree() { const el = $('.xtree-isle'); focusIsle(el); el?.classList.remove('ping'); void el?.offsetWidth; el?.classList.add('ping'); }
 function paintSnowIsle() {
-  const want = snow.on() && account.current().kind === 'student' && park.map.snow_isle;
+  // 2027 過年：同一格換成年獸峰（js/cny.js；年獸峰也是 js/ski.js，theme 'cny'）
+  const kind = snow.on() ? 'snow' : cny.on() ? 'cny' : null;
+  const want = kind && account.current().kind === 'student' && park.map.snow_isle;
   if (!want) { snowIsle?.remove(); snowIsle = null; return; }
-  if (snowIsle) return;
+  if (snowIsle?.dataset.kind === kind) return;
+  snowIsle?.remove();
   const s = park.map.snow_isle;
+  if (kind === 'cny') {
+    const b = document.createElement('button');
+    b.className = 'isle snow-isle nian-isle';
+    b.dataset.kind = 'cny';
+    b.style.cssText = `left:${s.left}px;top:${s.top}px;width:${s.width}px;--delay:-2.5s`;
+    b.setAttribute('aria-label', `${cny.NAME}：逃離年獸`);
+    b.innerHTML = `<div class="bob"><div class="lift"><div class="foam"></div><img class="art" src="img/l-nian.webp" alt=""><span class="snow-isle-tag">過年限定</span></div></div>`
+      + `<div class="plate"><b>${cny.NAME}</b><span>逃離年獸、收紅包</span></div>`;
+    b.addEventListener('click', async () => {
+      if (dragged) return;
+      snd.sfx('SE-03');
+      const { openSki } = await import('./ski.js');
+      openSki({ pet: pet.skiPet(), theme: 'cny', onClose: () => cny.set() });
+    });
+    islesLayer.appendChild(b);
+    snowIsle = b;
+    return;
+  }
   const b = document.createElement('button');
   b.className = 'isle snow-isle';
+  b.dataset.kind = 'snow';
   b.style.cssText = `left:${s.left}px;top:${s.top}px;width:${s.width}px;--delay:-2.5s`;
   b.setAttribute('aria-label', `${SNOW_NAME}：雪山滑雪橇`);
   b.innerHTML = `<div class="bob"><div class="lift"><div class="foam"></div><img class="art" src="img/l-snow.webp" alt=""><span class="snow-isle-tag">聖誕限定</span></div></div>`
@@ -850,13 +875,15 @@ function paintSnowIsle() {
 }
 // 活動期間其他島也換成雪景聖誕版（Gemini 產的 img/l-XX-xmas.webp；村莊在 js/snow.js 跟大樹一起換）
 const XMAS_ART = new Set(['02', '03', '04', '07', '08', '09']);
+// 2027 過年：同樣這幾座（含村莊）換成過年版 img/l-XX-cny.webp
+const artSuffix = () => (snow.on() ? '-xmas' : cny.on() ? '-cny' : '');
 function snowArt() {
-  const on = snow.on();
-  islesLayer.querySelectorAll('.isle:not([data-zone="village"]) img.art').forEach((im) => {
+  const suf = artSuffix();
+  islesLayer.querySelectorAll(`.isle${suf === '-cny' ? '' : ':not([data-zone="village"])'} img.art`).forEach((im) => {
     const src = im.getAttribute('src') ?? '';
-    const m = src.match(/img\/l-(\d\d)(-xmas)?\.webp$/);
-    if (!m || !XMAS_ART.has(m[1])) return;
-    const want = `img/l-${m[1]}${on ? '-xmas' : ''}.webp`;
+    const m = src.match(/img\/l-(\d\d)(-xmas|-cny)?\.webp$/);
+    if (!m || !(XMAS_ART.has(m[1]) || (m[1] === '01' && suf === '-cny'))) return;
+    const want = `img/l-${m[1]}${suf}.webp`;
     if (src !== want) {
       im.setAttribute('src', want);
       // 島底下泡在海裡的那層（.sink）用島的形狀當遮罩：換成雪景圖時遮罩也要跟著換，不然形狀對不上（2026-12-12 問題回報 #142）
@@ -866,16 +893,23 @@ function snowArt() {
 }
 // 只在有新的島加進來時檢查（城堡島的箭每 1.2 秒加一支，不用每次都重跑）
 new MutationObserver((ms) => {
-  if (snow.on() && ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches('.isle, img.art') || n.querySelector?.('img.art'))))) snowArt();
+  if (artSuffix() && ms.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && (n.matches('.isle, img.art') || n.querySelector?.('img.art'))))) snowArt();
 }).observe(islesLayer, { childList: true, subtree: true });
 function paintSnow() {
   paintSnowIsle();
   snowArt();
   snow.paintMapTree(islesLayer.querySelector('.isle[data-zone="village"] .lift'), !!park.map.xtree_isle);
+  if (cny.on()) snowArt();   // 村莊：大樹那邊活動外會換回原圖，過年再換一次
   // 大樹小島（位置在 data/park.json map.xtree_isle）＋木牌下的點燈進度條；「去看大樹」把鏡頭移過去
   snow.paintTreeIsle(islesLayer, park.map.xtree_isle, { canClick: () => !dragged });
   snow.paintTreeBar($('#hud .sign'), { onLook: lookTree });
   paintAdventBtn();
+  // 過年：全站大花燈（大樹小島那格）、木牌下的點燈進度條、功能列的戳戳樂
+  cny.paintLampIsle(islesLayer, park.map.xtree_isle, { canClick: () => !dragged });
+  cny.paintLampBar($('#hud .sign'), { onLook: lookLamp });
+  paintPokeBtn();
+  const cmsg = cny.freshText();
+  if (cmsg && cmsg !== snowShown && !select.hidden) { snowShown = cmsg; say('cheer', cmsg); snd.sfx('SE-222'); }
   const msg = snow.freshText();
   if (msg && msg !== snowShown && !select.hidden) { snowShown = msg; say('cheer', msg); snd.sfx('SE-19'); }
 }
@@ -886,6 +920,17 @@ function paintAdventBtn() {
   adventBtn.hidden = !want;
   adventBtn.querySelector('.dot').hidden = !(want && snow.canOpenToday());
 }
+const pokeBtn = $('#poke-btn');
+function lookLamp() { const el = $('.lamp-isle'); focusIsle(el); el?.classList.remove('ping'); void el?.offsetWidth; el?.classList.add('ping'); }
+function paintPokeBtn() {
+  const want = cny.on() && account.current().kind === 'student';
+  pokeBtn.hidden = !want;
+  pokeBtn.querySelector('.dot').hidden = !(want && cny.canPokeToday());
+}
+pokeBtn.addEventListener('click', () => {
+  snd.sfx('SE-03');
+  cny.openPoke({ onGift: (g) => pet.snowGift(g) });
+});
 adventBtn.addEventListener('click', () => {
   snd.sfx('SE-03');
   snow.openAdvent({ onGift: (g) => pet.snowGift(g) });
@@ -943,14 +988,15 @@ $('#fw-btn')?.addEventListener('click', () => {
 });
 async function loadSnow(w) {
   // 大聖誕樹全站都看得到（老師、爸媽登入也看得到）；沒登入就不讀
-  if (!w || w.kind === 'guest') { snow.set({ on: false, ended: false, tree: null }); paintSnow(); return; }
-  await snow.load();
-  snd.setSeason(snow.on() ? 'xmas' : null);   // 活動期間大廳多兩首聖誕歌（MU-57、MU-58）
+  if (!w || w.kind === 'guest') { snow.set({ on: false, ended: false, tree: null }); cny.set({ on: false, lamp: null }); paintSnow(); return; }
+  await Promise.all([snow.load(), cny.load()]);
+  snd.setSeason(snow.on() ? 'xmas' : cny.on() ? 'cny' : null);   // 活動期間大廳多兩首活動歌（聖誕 MU-57、58；過年 MU-59、60）
   paintSnow();
   paintFwBtn();
   setTimeout(tryFwShow, 1200);
 }
 addEventListener('park:snow', paintSnow);
+addEventListener('park:cny', paintSnow);
 function openCard(z) {
   const facs = facilitiesOf(z.code);
   const village = z.code === 'village';
@@ -960,7 +1006,7 @@ function openCard(z) {
     <div class="art"><img crossorigin="anonymous" src="${esc(z.art)}" alt="">${z.badge ? `<img class="badge" src="${esc(z.badge)}" alt="">` : ''}</div>
     <div><h2>${esc(z.name)}</h2><p class="lead">${esc(z.description)}</p>
     ${village ? '' : news.cardHtml(z.code)}
-    ${village ? news.villageHtml() + (account.current().kind === 'student' ? snow.treeHtml() : '') + villageHtml() : facs.length ? facs.map((f) => facilityHtml(f, z)).join('') : '<p class="lead">島上的設施還在規劃。</p>'}
+    ${village ? news.villageHtml() + (account.current().kind === 'student' ? snow.treeHtml() + cny.lampHtml() : '') + villageHtml() : facs.length ? facs.map((f) => facilityHtml(f, z)).join('') : '<p class="lead">島上的設施還在規劃。</p>'}
     <div class="say"><img src="img/tick/${face}.webp" alt="滴答"><p>${line}</p></div></div></div>`;
   veil.hidden = false;
   snd.sfx('SE-03');
@@ -976,6 +1022,7 @@ function openCard(z) {
   veil.querySelectorAll('a.btn.go').forEach((a) => a.addEventListener('click', () => news.entered(z.code)));
   veil.querySelectorAll('[data-wish]').forEach(initWish);
   snow.bindTree(veil);
+  cny.bindLamp(veil);
   (veil.querySelector('.card .btn') ?? $('#close')).focus();
 }
 // 進設施：時空傳送門轉一圈再換頁

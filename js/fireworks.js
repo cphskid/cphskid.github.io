@@ -205,8 +205,9 @@
   function show(o = {}) {
     if (showEl) return;
     const ny = o.ny ?? isNY();
-    const text = ny ? '新年快樂 2027' : '聖誕快樂';
-    const sub = cfg.special ? '謝謝大家一起點亮大聖誕樹！' : ny ? '新的一年，一起去冒險吧！' : '一起點亮大聖誕樹吧！';
+    // 過年活動（js/cny.js）會用 nyText／nySub 換成「新年快樂 羊年行大運」
+    const text = ny ? cfg.nyText ?? '新年快樂 2027' : '聖誕快樂';
+    const sub = ny && cfg.nySub ? cfg.nySub : cfg.special ? '謝謝大家一起點亮大聖誕樹！' : ny ? '新的一年，一起去冒險吧！' : '一起點亮大聖誕樹吧！';
     const quick = reduced();
     showEl = document.createElement('div');
     showEl.className = 'park-fw-show';

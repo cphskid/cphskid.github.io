@@ -113,7 +113,8 @@ export const TRACKS = [
   { code: 'MU-56', name: '星空晚安曲' },
 ];
 // 活動限定的歌（聖誕 11/25～12/31）：park.js 讀到活動開著就叫 setSeason('xmas')，活動期間沒自己挑過的人先聽聖誕歌
-const SEASON = { xmas: [{ code: 'MU-57', name: '🎄 雪花聖誕村', xmas: true }, { code: 'MU-58', name: '🛷 雪橇鈴鐺', xmas: true }] };
+const SEASON = { xmas: [{ code: 'MU-57', name: '🎄 雪花聖誕村', xmas: true }, { code: 'MU-58', name: '🛷 雪橇鈴鐺', xmas: true }],
+                 cny: [{ code: 'MU-59', name: '🏮 時光廟會', xmas: true }, { code: 'MU-60', name: '🐲 年獸峰', xmas: true }] };   // 2027 過年活動 1/21～2/20
 let season = null;
 export const tracks = () => [...(SEASON[season] ?? []), ...TRACKS];
 const TRACK_KEY = 'park.audio.track';
