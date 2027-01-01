@@ -63,7 +63,9 @@ export function petButtons() {
     <span class="snow-bal cny">${HB}<b>${st.balance}</b></span>
   </div>`;
 }
-export const canPokeToday = () => (st?.poke?.info?.free_left ?? 0) > 0;
+export const canPokeToday = () => (st?.poke?.info?.free_left ?? 0) > 0 || giftPending();
+// 戳滿 7 次的禮物：島已經送了、傢俱還沒挑
+export const giftPending = () => !!(st?.gift?.got && !st.gift.pick);
 
 // 今天的紅包：從哪裡拿、拿了幾個
 export function todayHtml() {
@@ -78,6 +80,23 @@ export function todayHtml() {
 }
 
 // ---------- 戳戳樂 ----------
+// ---------- 戳滿 7 次送年節廟埕島＋傢俱任選一件（2027-01-01 Chuck：不必連續，讓玩家想回來玩） ----------
+const GIFT_NAME = { 'cny-lion': '舞獅擺飾', 'cny-ricecake': '年糕小攤', 'cny-ingot': '金元寶推車' };
+function giftHtml() {
+  const g = st?.gift;
+  if (!g) return '';
+  const n = Math.min(g.need ?? 7, g.poked ?? 0), need = g.need ?? 7;
+  const pips = Array.from({ length: need }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('');
+  if (!g.got) return `<div class="g7"><img src="img/pet/land2/s-cny.webp" alt=""><div><h3>戳滿 ${need} 次送整座「年節廟埕」島！</h3>
+    <p>不用連續，哪天來戳都算。戳滿 ${need} 次就把寵物島換成過年廟埕，再送一件過年傢俱（自己挑）。還差 <b>${need - n}</b> 次！</p><div class="pips">${pips}</div></div></div>`;
+  if (!g.pick) return `<div class="g7"><img src="img/pet/land2/s-cny.webp" alt=""><div><h3>🎉 戳滿 ${need} 次！「年節廟埕」島送給你了</h3>
+    <p>到寵物島的「島嶼風格」就能換上。再挑一件過年傢俱帶回家：</p></div>
+    <div class="pick">${(g.choices ?? []).map((c) => `<button type="button" data-gift="${esc(c.ref)}"${c.own ? ' disabled' : ''}><img src="img/pet/furniture/${esc(c.ref)}.webp" alt="">${esc(c.name ?? GIFT_NAME[c.ref] ?? '')}${c.own ? '<small>已經有了</small>' : ''}</button>`).join('')}</div></div>`;
+  const nm = (g.choices ?? []).find((c) => c.ref === g.pick)?.name ?? GIFT_NAME[g.pick] ?? '';
+  return `<div class="g7 done"><img src="img/pet/land2/s-cny.webp" alt=""><div><h3>年節廟埕島＋${esc(nm)} 都拿到了</h3>
+    <p>島在寵物島的「島嶼風格」換，${esc(nm)}在傢俱裡。</p><div class="pips">${pips}</div></div></div>`;
+}
+
 const FOOD = { biscuit: '骨頭餅乾', candy: '彩色糖果', 'cook-honey': '蜂蜜', fish: '小魚乾', apple: '蘋果片', 'cook-cream': '鮮奶油' };
 const FURN = { 'cny-door': '春聯大門', 'cny-lanterns': '紅燈籠串', 'cny-skylantern': '小天燈', 'acc-lion': '夥伴舞獅頭套', 'cny-goldsheep': '金羊花燈' };
 export function prizeOf(g) {
@@ -131,6 +150,7 @@ export function openPoke({ onGift } = {}) {
         <span class="snow-bal cny">${HB}<b>${st.balance}</b></span></div>
       <p class="note">${status}</p>
       ${msg ? `<p class="note ${msg[0]}">${esc(msg[1])}</p>` : ''}
+      ${giftHtml()}
       ${canPay || paying ? `<div class="row end"><button type="button" class="btn small coin${paying ? ' on' : ''}" data-pay>${paying ? '好，現在點一個洞（付 30 幣）' : '付 30 時光幣補戳一次'}</button></div>` : ''}
       <div class="poke-board"><img class="pb-art" src="img/cny/poke/board.webp" alt=""><div class="pb-grid${paying ? ' paying' : ''}">${holes}</div></div>
       <p class="lab">板子上還有這些獎（戳完 30 個洞，每個人拿到的東西都一樣）</p>
@@ -141,6 +161,15 @@ export function openPoke({ onGift } = {}) {
     $('[data-close]', veil).onclick = close;
     veil.onclick = (e) => { if (e.target === veil) close(); };
     bindGear(veil);
+    veil.querySelectorAll('[data-gift]').forEach((b) => b.addEventListener('click', async () => {
+      veil.querySelectorAll('[data-gift]').forEach((x) => { x.disabled = true; });
+      try {
+        const r = await auth.cny.giftPick(b.dataset.gift);
+        set(r); sfx('SE-222');
+        paint(['ok', `${r.picked ?? '傢俱'}送到寵物島的傢俱裡了！新年快樂！`]);
+        onGift?.({ kind: 'furn', ref: b.dataset.gift });
+      } catch (err) { paint(['bad', err.message]); }
+    }));
     $('[data-pay]', veil)?.addEventListener('click', () => { paying = paying ? 0 : 1; paint(); });
     veil.querySelectorAll('[data-hole]').forEach((b) => {
       b.onclick = async () => {
@@ -157,8 +186,8 @@ export function openPoke({ onGift } = {}) {
           const where = g.kind === 'furn' ? (dup ? `你之前已經買過了，${back ? `買的 ${back}退還給你囉！` : ''}` : g.ref === 'acc-lion' ? '可以在下面選讓夥伴戴上！' : '已經放進寵物島的傢俱裡了。')
             : g.kind === 'pet' ? '放進寵物的背包了。' : g.kind === 'frame' ? '到護照換上新的頭像框吧！' : '';
           const line = g.lines?.length ? `連線了！多送 ${g.lines.length * 5} 個紅包！` : '';
-          const king = g.king ? '30 個洞全部戳完，拿到「戳戳樂大王」勳章！' : '';
-          if (g.top || g.lines?.length || g.king) setTimeout(() => sfx('SE-222'), 350);
+          const king = (g.king ? '30 個洞全部戳完，拿到「戳戳樂大王」勳章！' : '') + (g.gift7 ? '戳滿 7 次！整座「年節廟埕」島送給你，下面再挑一件過年傢俱！' : '');
+          if (g.top || g.lines?.length || g.king || g.gift7) setTimeout(() => sfx('SE-222'), 350);
           paint(['ok', `${g.top ? '哇！' : ''}戳到：${z.text}！${where}${line}${king}`], +b.dataset.hole);
           onGift?.(g);
         } catch (err) { paying = 0; paint(['bad', err.message]); }

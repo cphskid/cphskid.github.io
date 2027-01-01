@@ -427,6 +427,7 @@ export const cny = {
   run:  (got, dist) => ccall('park_cny_run_done', { p_hb: got, p_dist: dist }),
   poke: (hole, pay = false) => ccall('park_cny_poke', { p_hole: hole, p_pay: pay }),
   buy:  (code) => ccall('park_cny_buy', { p_code: code }),
+  giftPick: (ref) => ccall('park_cny_gift_pick', { p_ref: ref }),
 };
 
 // ---------- 共用活動排行榜（supabase/park_board.sql）：成績由各活動自己的「比完了」函式寫，這裡只讀 ----------

@@ -583,6 +583,7 @@ function openScene({ select, say: first } = {}) {
   } }));
   // 過年活動：戳戳樂、年獸峰（js/cny.js；年獸峰跟雪橇峰同一支 js/ski.js）
   $('[data-cny-poke]', layer)?.addEventListener('click', () => cny.openPoke({ onGift: async (g) => {
+    if (g?.gift7) await isle.load();   // 戳滿 7 次送的年節廟埕島：重讀島的風格，馬上換得到
     if (g?.kind === 'furn') bought = await (api.furniture ?? auth.coins.furniture)().catch(() => bought);
     if (g?.kind === 'pet') { try { state = await api.me(); } catch { /* 下次再讀 */ } }
     paintSnowDock();

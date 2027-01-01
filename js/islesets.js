@@ -99,8 +99,8 @@ export const SETS = [
     ['xm-snowman', '雪人', 150, 36, 1.724, P('look', 'jump', 'cheer', '雪人先生你好！')],
     ['xm-arch', '花圈拱門', 180, 52, 1.282, P('look', 'cheer', 'look', '叮叮噹～')],
   ] },
-  // 2027 過年活動「年貨大街」（1/21～2/20 開賣，supabase/park_cny.sql）；價錢 0＝戳戳樂、大花燈送的或只能用紅包換
-  { id: 'cny', name: '年節廟埕', price: 400, how: '1/21 過年活動開賣', soon: '2027-01-21', items: [
+  // 2027 過年活動「年貨大街」（1/21～2/20 開賣，supabase/park_cny.sql）；價錢 0＝戳戳樂、大花燈送的或只能用紅包換；島本身（年節廟埕）2027-01-01 改成戳戳樂戳滿 7 次送
+  { id: 'cny', name: '年節廟埕', price: 0, how: '過年戳戳樂戳滿 7 次送', soon: '2027-01-21', items: [
     ['cny-door', '春聯大門', 120, 52, 1.128, P('look', 'cheer', 'look', '春聯貼好了，好運進門！')],
     ['cny-lanterns', '紅燈籠串', 100, 44, 1.22, P('look', 'cheer', 'look', '燈籠紅通通！')],
     ['cny-skylantern', '小天燈', 80, 24, 2.069, P('look', 'jump', 'look', '新年願望飛上天～')],

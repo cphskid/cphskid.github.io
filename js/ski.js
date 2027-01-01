@@ -29,13 +29,17 @@ const THEMES = {
           '<li>撿<b>雪花</b>和<b>禮物</b>；經過山腳小屋時禮物會丟進煙囪，多拿雪花</li>'] },
   cny: { st: cny, board: 'nian-cny27', base: 'img/cny/ski/', mu: 'MU-60', title: cny.NAME, icon: 'img/cny/ski/nian.webp', coin: () => cny.HB, cur: '紅包', unit: '個',
     log: ['nian', cny.NAME], done: (n, d) => auth.cny.run(n, d), best: (s) => s?.run?.best, today: (s) => s?.today?.run, cap: (s) => s?.caps?.run ?? 12,
-    sprites: { deer: 'lion', bear: 'goat', ball: 'ingot', rock: 'rock', gift: 'bag', house: 'house', pine: 'plum', wave: 'nian', sled: 'sled', eagle: 'lantern', cracker: 'cracker', scared: 'nian-scared' },
+    sprites: { deer: 'lion', bear: 'goat', ball: 'ingot', rock: 'rock', gift: 'bag', house: 'house', pine: 'plum', wave: 'nian', eagle: 'lantern', cracker: 'cracker', scared: 'nian-scared',
+      bgFar: 'bg-far', bgMid: 'bg-mid', bgGrass: 'bg-grass', bgGround: 'bg-ground' },
+    foot: true,   // 2027-01-01 Chuck「怎麼還是雪橇啦」：夥伴自己用腳跑，不坐雪橇
+    midFill: '#38602a',
     pick: 'img/cny/hb.webp', giftN: 2, sky: ['#ff9a6b', '#ffe2b8'], far: '#f6c9a0', mid: '#e7b48a', tree: '#d79b78', slope: ['#bfe39a', '#86c46a'], edge: '#5f9e4a', wall: '#fff1dc', ink: '#8a1f14',
     mounts: { deer: '騎上舞獅！', bear: '騎上小羊！', ball: '金元寶！' }, flyer: '天燈！按住往上飄', delivered: (n) => `新年快樂！紅包 +${n}`,
-    lead: (name) => `${name}坐上小滑車往山下衝，別被後面的年獸追上！`, tip: '點一下跳，空中按住翻滾；撿鞭炮嚇年獸',
-    how: ['<li>年獸最怕<b>鞭炮</b>：撿到鞭炮「劈哩啪啦」，年獸會被嚇退一大段</li>',
-          '<li>看到<b>天燈</b>就跳起來抓住：<b>按住</b>往上飄，<b>放開</b>慢慢降下來；跳上<b>舞獅</b>空中多跳一次、<b>小羊</b>撞得開石頭、<b>金元寶</b>什麼都滾得過</li>',
-          '<li>撿<b>紅包</b>和<b>紅包袋</b>；經過三合院時會進去拜年，一袋換 2 個紅包</li>'] },
+    lead: (name) => `${name}沿著春天的山路往下跑，別被後面的年獸追上！`, tip: '點一下跳，空中按住翻滾；撿鞭炮嚇年獸',
+    how: ['<li>撿<b>紅包</b>和<b>紅包袋</b>；經過三合院時會進去拜年，一袋換 2 個紅包</li>'],
+    // 路上會遇到的東西（2027-01-01 Chuck 問「白色的是羊嗎？又變成祥獸？」：那是隨機出現的坐騎，開場就用圖說清楚）
+    legend: [['wave', '年獸', '在後面追你！'], ['cracker', '鞭炮', '撿到了年獸被嚇退'], ['deer', '舞獅', '騎上去，空中多跳一次'],
+             ['bear', '小羊', '騎上去，撞得開石頭'], ['ball', '金元寶', '滾過一切，6 秒'], ['eagle', '天燈', '抓住後按住往上飄']] },
 };
 let T = THEMES.xmas, BOARD = T.board;
 import { sfx, music, nowMusic } from './audio.js';
@@ -71,16 +75,18 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
   const species = pet?.species ?? 'kitten', stage = pet?.stage ?? 1;
   const ab = ABILITY[species] ?? null;
   const SPRITES = Object.keys(T.sprites);
-  const list = await Promise.all([...SPRITES.map((k) => load(`${T.base}${T.sprites[k]}.webp`)), load(`img/pet/${species}/${stage}-sit.webp`), load(`img/pet/${species}/${stage}-jump.webp`), load(T.pick)]);
+  const list = await Promise.all([...SPRITES.map((k) => load(`${T.base}${T.sprites[k]}.webp`)), load(`img/pet/${species}/${stage}-sit.webp`), load(`img/pet/${species}/${stage}-jump.webp`), load(T.pick),
+    ...(T.foot ? [load(`img/pet/${species}/${stage}-walk1.webp`), load(`img/pet/${species}/${stage}-walk2.webp`)] : [])]);
   SPRITES.forEach((k, i) => { imgs[k] = list[i]; });
   imgs.pet = list[SPRITES.length]; imgs.petJump = list[SPRITES.length + 1] ?? imgs.pet; imgs.snow = list[SPRITES.length + 2];
+  if (T.foot) imgs.walk = [list[SPRITES.length + 3] ?? imgs.pet, list[SPRITES.length + 4] ?? imgs.pet];
   intro();
 
   function intro(msg = null) {
     const s = ST.state();
     veil.innerHTML = `<div class="snow-box ski-intro${theme === 'cny' ? ' cny' : ''}" role="dialog" aria-modal="true" aria-label="${T.title}">
       <button class="x" data-close aria-label="關閉"></button>
-      <div class="head"><img src="${T.icon}" alt=""><div><h2>${T.title}</h2><p>${esc(T.lead(pet?.name ?? '夥伴'))}</p></div>
+      <div class="head"><img src="${T.icon}" alt=""><div><h2>${T.title}</h2><p>${T.foot ? `<img class="ski-me" src="img/pet/${esc(species)}/${stage}-idle.webp" alt="">` : ''}${esc(T.lead(pet?.name ?? '夥伴'))}</p></div>
         <span class="snow-bal${theme === 'cny' ? ' cny' : ''}">${T.coin()}<b>${s?.balance ?? 0}</b></span></div>
       ${msg ?? ''}
       <ul class="how">
@@ -88,6 +94,7 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
         ${T.how.join('')}
         ${ab ? `<li class="ab">✨ ${esc(ab[1])}</li>` : ''}
       </ul>
+      ${T.legend ? `<div class="ski-legend">${T.legend.map(([k, n, d]) => `<span><img src="${T.base}${T.sprites[k]}.webp" alt=""><b>${n}</b><small>${d}</small></span>`).join('')}</div>` : ''}
       <p class="best">我的最遠紀錄：<b>${T.best(s) ?? 0}</b> 公尺・今天${theme === 'cny' ? '年獸峰紅包' : '滑雪雪花'} ${T.today(s) ?? 0}/${T.cap(s)}${theme === 'cny' && s?.cny?.double_on ? '（大年初一加倍！）' : ''}</p>
       <div data-bd-slot></div>
       <div class="row end"><button type="button" class="btn" data-go>${theme === 'cny' ? '開始跑！' : '開始滑！'}</button></div>
@@ -383,6 +390,7 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
       const ty = P.ground ? R.y - VH * .52 : R.y - VH * .46 + Math.min(airH * .3, VH * .1) + Math.min(0, P.vy) * .18;
       C.y += (ty - C.y) * Math.min(1, fdt * (Math.abs(ty - C.y) > VH * .3 ? 12 : 6));
       const camX = C.x - VW * (.3 - sp * .06), camY = C.y;
+      camXNow = camX;
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -390,20 +398,27 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
       if (S.shake > 0) { S.shake -= fdt; const m = Math.min(1, S.shake * 4) * 2 * FX.shake(6, W); ctx.translate((Math.random() - .5) * m, (Math.random() - .5) * m); }
       ctx.scale(C.z, C.z);
       const H0 = H; { const W = VW, H = VH; // 下面都用鏡頭看到的寬高
-      // 遠山（視差）
-      ctx.fillStyle = T.far;
-      ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 20; x += 20) { const wx = x + camX * .2; ctx.lineTo(x, H * .55 + 60 * Math.sin(wx / 230) + 30 * Math.sin(wx / 97)); }
-      ctx.lineTo(W + 20, H); ctx.fill();
-      // 中景的雪丘和松樹影子（跑得比遠山快，速度感）
-      ctx.fillStyle = T.mid;
-      ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 20; x += 16) { const wx = x + camX * .5; ctx.lineTo(x, H * .7 + 40 * Math.sin(wx / 170) + 18 * Math.sin(wx / 61)); }
-      ctx.lineTo(W + 20, H); ctx.fill();
-      ctx.fillStyle = T.tree;
-      for (let i = Math.floor(camX * .5 / 140) - 1; i * 140 < camX * .5 + W + 140; i++) {
-        const x = i * 140 - camX * .5 + ((i * 53) % 60), b = H * .7 + 40 * Math.sin((x + camX * .5) / 170) + 18 * Math.sin((x + camX * .5) / 61) + 6, h = 50 + ((i * 37) % 40);
-        ctx.beginPath(); ctx.moveTo(x, b - h); ctx.lineTo(x + h * .32, b); ctx.lineTo(x - h * .32, b); ctx.fill();
+      if (T.sprites.bgFar && imgs.bgFar && imgs.bgMid) {
+        // 過年版（2027-01-01 Chuck「山峰只有色塊」）：Gemini 畫的遠山、中景山丘，左右無縫一直接下去
+        layer(imgs.bgFar, .12, H * .7, H * .52);
+        layer(imgs.bgMid, .4, H * .9, H * .4);
+        ctx.fillStyle = T.midFill; ctx.fillRect(0, H * .9 - 2, W, H * .1 + 4);
+      } else {
+        // 遠山（視差）
+        ctx.fillStyle = T.far;
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 20; x += 20) { const wx = x + camX * .2; ctx.lineTo(x, H * .55 + 60 * Math.sin(wx / 230) + 30 * Math.sin(wx / 97)); }
+        ctx.lineTo(W + 20, H); ctx.fill();
+        // 中景的雪丘和松樹影子（跑得比遠山快，速度感）
+        ctx.fillStyle = T.mid;
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let x = 0; x <= W + 20; x += 16) { const wx = x + camX * .5; ctx.lineTo(x, H * .7 + 40 * Math.sin(wx / 170) + 18 * Math.sin(wx / 61)); }
+        ctx.lineTo(W + 20, H); ctx.fill();
+        ctx.fillStyle = T.tree;
+        for (let i = Math.floor(camX * .5 / 140) - 1; i * 140 < camX * .5 + W + 140; i++) {
+          const x = i * 140 - camX * .5 + ((i * 53) % 60), b = H * .7 + 40 * Math.sin((x + camX * .5) / 170) + 18 * Math.sin((x + camX * .5) / 61) + 6, h = 50 + ((i * 37) % 40);
+          ctx.beginPath(); ctx.moveTo(x, b - h); ctx.lineTo(x + h * .32, b); ctx.lineTo(x - h * .32, b); ctx.fill();
+        }
       }
       // 背景小松樹與小屋
       // 小屋和松樹種在坡上：底部對齊左右兩邊比較低的那點，再往下埋一點，前面的雪坡會蓋住底部（不會飄在空中）
@@ -416,9 +431,24 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
       ctx.beginPath(); ctx.moveTo(-10, H + 10);
       for (let wx = Math.floor(camX / 6) * 6 - 6; wx <= camX + W + 12; wx += 6) ctx.lineTo(wx - camX, hill(wx) - camY);
       ctx.lineTo(W + 12, H + 10); ctx.closePath();
-      const sg = ctx.createLinearGradient(0, H * .3, 0, H); sg.addColorStop(0, T.slope[0]); sg.addColorStop(1, T.slope[1]);
-      ctx.fillStyle = sg; ctx.fill();
-      ctx.strokeStyle = T.edge; ctx.lineWidth = 3; ctx.stroke();
+      if (imgs.bgGround && imgs.bgGrass) {
+        // 過年版：土層花紋跟著世界座標走（不會跟著鏡頭滑），坡邊鋪一條草皮
+        if (!imgs.pat) imgs.pat = ctx.createPattern(imgs.bgGround, 'repeat');
+        const ps = .5, pw = imgs.bgGround.width * ps;
+        imgs.pat.setTransform?.(new DOMMatrix([ps, 0, 0, ps, -(((camX % pw) + pw) % pw), -(((camY % pw) + pw) % pw)]));
+        ctx.fillStyle = imgs.pat; ctx.fill();
+        ctx.fillStyle = 'rgba(120,52,24,.38)'; ctx.fill();   // 土層花紋壓淡一點，不要搶過夥伴
+        const gh = 58, gw = imgs.bgGrass.width * gh / imgs.bgGrass.height, top = gh * .2, st = 6;
+        for (let wx = Math.floor(camX / st) * st - st; wx <= camX + W + st; wx += st) {
+          const k = Math.floor(wx / gw), u0 = wx - k * gw, u = k % 2 ? Math.max(0, gw - u0 - st) : u0;   // 單數段鏡像接
+          const sx = u / gw * imgs.bgGrass.width, sw = Math.min(imgs.bgGrass.width - sx, st / gw * imgs.bgGrass.width + 1);
+          ctx.drawImage(imgs.bgGrass, sx, 0, sw, imgs.bgGrass.height, wx - camX, hill(wx + st / 2) - camY - top, st + .8, gh);
+        }
+      } else {
+        const sg = ctx.createLinearGradient(0, H * .3, 0, H); sg.addColorStop(0, T.slope[0]); sg.addColorStop(1, T.slope[1]);
+        ctx.fillStyle = sg; ctx.fill();
+        ctx.strokeStyle = T.edge; ctx.lineWidth = 3; ctx.stroke();
+      }
       // 東西
       for (const o of S.things) {
         if (o.gone || o.bg || o.k === 'house') continue;
@@ -464,9 +494,12 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
       if (run) { ctx.translate(0, bob); ctx.rotate(Math.cos(gait) * .08); }
       if (P.mount === 'ball') { ctx.save(); ctx.translate(0, -44); ctx.rotate(S.t * (6 + P.vx / 120)); sprite('ball', 0, 0, 92, 0, 1, true); ctx.restore(); }
       else if (P.mount) { sprite(P.mount, 0, 4, 96, 0, 1); if (run && Math.sin(gait) > .9) fx.push({ k: 'puff', x: R.x - 20, y: R.y - 2, vx: -120, vy: -90, t: .4, r: 5 }); }
-      else sprite('sled', 0, 2, 96, 0, 1);
-      const pi = P.ground ? imgs.pet : imgs.petJump;
-      if (pi) { const h = 70, w = h * pi.width / pi.height; ctx.drawImage(pi, -w / 2 - 4, -h - (P.mount ? (P.mount === 'ball' ? 86 : 52) : 14), w, h); }
+      else if (!T.foot) sprite('sled', 0, 2, 96, 0, 1);
+      // 過年版沒有雪橇：夥伴自己跑，兩張走路圖輪流（跑越快換越快），一步一步上下彈
+      const onFoot = T.foot && !P.mount, step2 = onFoot && P.ground ? Math.floor(S.t * Math.max(8, P.vx / 45)) % 2 : 0;
+      const pi = P.ground ? (onFoot && P.stun <= 0 ? imgs.walk[step2] : imgs.pet) : imgs.petJump;
+      if (pi) { const h = onFoot ? 78 : 70, w = h * pi.width / pi.height, hop = onFoot && P.ground ? (step2 ? 5 : 0) : 0;
+        ctx.drawImage(pi, -w / 2 - 4, -h - (P.mount ? (P.mount === 'ball' ? 86 : 52) : onFoot ? 2 : 14) - hop, w, h); }
       if (P.eagle > 0) eagle(0, -(P.mount ? 120 : 84) - (theme === 'cny' ? 30 : 0), theme === 'cny' ? 84 : 150);       // 抓著夥伴的大冠鷲（過年版：天燈）
       ctx.restore();
 
@@ -514,6 +547,16 @@ export async function openSki({ pet, onClose, theme = 'xmas' } = {}) {
       const h = w * im.height / im.width, f = theme === 'cny' ? 1 : 1 + Math.sin(S.t * 14) * .12;
       ctx.save(); ctx.translate(x, y); ctx.scale(1, f); ctx.drawImage(im, -w / 2, -h * .75, w, h); ctx.restore();
     }
+    // 背景一層：照視差左右接著畫，底邊放在 bottom、高度 h（鏡頭看到的座標）
+    function layer(im, par, bottom, h) {
+      // 單數張左右翻過來畫（鏡像接），接縫不會有鬼影
+      const w = h * im.width / im.height, p = camXNow * par, k0 = Math.floor(p / w);
+      for (let k = k0, x = k0 * w - p; x < W / C.z + 1; k++, x += w) {
+        if (k % 2) { ctx.save(); ctx.translate(x + w, 0); ctx.scale(-1, 1); ctx.drawImage(im, -.5, bottom - h, w + 1, h); ctx.restore(); }
+        else ctx.drawImage(im, x - .5, bottom - h, w + 1, h);
+      }
+    }
+    let camXNow = 0;
     const hsl = (h) => { const c = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (.5 - .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return `${c(0)},${c(8)},${c(4)}`; };
     function sprite(k, x, y, w, rot, alpha, center = false) {
       const im = imgs[k]; if (!im) return;

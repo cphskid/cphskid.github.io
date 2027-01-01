@@ -70,6 +70,17 @@ create table if not exists public.park_cny_pokes (
 alter table public.park_cny_pokes enable row level security;
 revoke all on public.park_cny_pokes from public, anon, authenticated;
 
+-- 戳滿 7 次（不必連續、免費/補戳都算）送年節廟埕島＋傢俱任選一件（2027-01-01 Chuck：島嶼用送的，讓玩家想回來玩；廟埕不在年貨大街賣了）
+--   第 7 次戳下去就送島（park_student_furniture 'theme-cny'），傢俱讓孩子自己挑，挑了記在 pick
+create table if not exists public.park_cny_gift (
+  student_id uuid primary key references public.students(id) on delete cascade,
+  pick       text,
+  got_at     timestamptz not null default now(),
+  picked_at  timestamptz
+);
+alter table public.park_cny_gift enable row level security;
+revoke all on public.park_cny_gift from public, anon, authenticated;
+
 -- 戳戳樂的 30 個獎品（每個人都一樣，只有位置不同）：kind hb（紅包 n 個）／pet（點心 ref×n）／furn（傢俱 ref）／frame（頭像框 ref）
 --   1～18 紅包 3～10 個（共 108 個）、19～24 點心、25～27 春節傢俱、28 夥伴舞獅頭套、29 戳戳樂頭像框、30 頭獎金羊花燈
 create or replace function public.park_cny_prize(p int)
@@ -255,13 +266,70 @@ begin
   v_after := public.park_cny_lines(v_me);
   select coalesce(array_agg(x), '{}') into v_new from unnest(v_after) x where not (x = any(v_before));
   foreach k in array v_new loop perform public.park_cny_give(v_me, 'line:' || k, 'line', 5, v_today); end loop;
+  -- 累積戳滿 7 次：送年節廟埕島（傢俱之後自己挑）
+  if public.park_cny_gift_grant(v_me) then v_extra := v_extra || jsonb_build_object('gift7', true); end if;
   -- 30 洞全部戳完：戳戳樂大王勳章
   if (select count(*) from public.park_cny_pokes where student_id = v_me) = 30 then
     insert into public.park_student_stamps (student_id, facility, stamp) values (v_me, 'events', 'cny27-pokeking') on conflict do nothing;
-    v_extra := jsonb_build_object('king', true);
+    v_extra := v_extra || jsonb_build_object('king', true);
   end if;
   -- 戳到的放 got（poke 是整塊板子的狀態，不能蓋掉）
   return public.park_cny_me() || jsonb_build_object('got', g || jsonb_build_object('hole', p_hole, 'how', v_how, 'lines', to_jsonb(v_new)) || v_extra);
+end;
+$$;
+
+-- 戳滿 7 次的禮物：可以挑的傢俱（戳戳樂板子上本來就有的不放）
+create or replace function public.park_cny_gift_choices()
+returns text[] language sql immutable as $$ select array['cny-lion', 'cny-ricecake', 'cny-ingot'] $$;
+create or replace function public.park_cny_gift_state(p_student uuid)
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+  select jsonb_build_object('need', 7,
+    'poked', (select count(*) from public.park_cny_pokes where student_id = p_student),
+    'got', exists (select 1 from public.park_cny_gift where student_id = p_student),
+    'pick', (select pick from public.park_cny_gift where student_id = p_student),
+    'choices', (select jsonb_agg(jsonb_build_object('ref', r, 'name', coalesce((select name from public.park_shop_items where cat = 'furn' and ref = r limit 1), r),
+                 'own', exists (select 1 from public.park_student_furniture f where f.student_id = p_student and f.item = r)) order by o)
+                from unnest(public.park_cny_gift_choices()) with ordinality t(r, o)));
+$$;
+revoke all on function public.park_cny_gift_state(uuid) from public, anon, authenticated;
+-- 送島：已經有了（測試庫以前買過）就把買的退回去
+create or replace function public.park_cny_gift_grant(p_student uuid)
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if exists (select 1 from public.park_cny_gift where student_id = p_student) then return false; end if;
+  if (select count(*) from public.park_cny_pokes where student_id = p_student) < 7 then return false; end if;
+  insert into public.park_cny_gift (student_id) values (p_student);
+  if exists (select 1 from public.park_student_furniture where student_id = p_student and item = 'theme-cny') then
+    insert into public.park_coin_ledger (student_id, source, amount, note, seen)
+    select l.student_id, 'refund:' || l.source, -l.amount, '戳戳樂送你「年節廟埕」，之前買的時光幣退給你', true
+      from public.park_coin_ledger l
+     where l.student_id = p_student and l.source like 'buy:theme-cny:%' and l.amount < 0
+       and not exists (select 1 from public.park_coin_ledger r where r.student_id = p_student and r.source = 'refund:' || l.source)
+    on conflict (student_id, source) do nothing;
+    delete from public.park_cny_ledger where student_id = p_student and source = 'buy:theme-cny' and amount < 0;
+  else
+    insert into public.park_student_furniture (student_id, item) values (p_student, 'theme-cny') on conflict do nothing;
+  end if;
+  return true;
+end;
+$$;
+revoke all on function public.park_cny_gift_grant(uuid) from public, anon, authenticated;
+-- 挑傢俱（挑一次就定了；已經有的不能挑）
+create or replace function public.park_cny_gift_pick(p_ref text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_me uuid := public.current_student_id(); v_name text;
+begin
+  if v_me is null then raise exception '請先登入學生帳號'; end if;
+  perform pg_advisory_xact_lock(hashtext('park_cny:' || v_me::text));
+  perform public.park_cny_gift_grant(v_me);
+  if not exists (select 1 from public.park_cny_gift where student_id = v_me) then raise exception '戳滿 7 次才能挑禮物喔'; end if;
+  if (select pick from public.park_cny_gift where student_id = v_me) is not null then raise exception '禮物已經挑過了'; end if;
+  if not (p_ref = any(public.park_cny_gift_choices())) then raise exception '沒有這個傢俱'; end if;
+  if exists (select 1 from public.park_student_furniture where student_id = v_me and item = p_ref) then raise exception '你已經有這個了，挑別的吧'; end if;
+  insert into public.park_student_furniture (student_id, item) values (v_me, p_ref) on conflict do nothing;
+  update public.park_cny_gift set pick = p_ref, picked_at = now() where student_id = v_me;
+  select coalesce(max(name), p_ref) into v_name from public.park_shop_items where cat = 'furn' and ref = p_ref;
+  return public.park_cny_me() || jsonb_build_object('picked', v_name);
 end;
 $$;
 
@@ -386,6 +454,7 @@ begin
     perform public.park_cny_sync(v_me);
     perform public.park_cny_convert(v_me);
     v_new := public.park_cny_lamp_grant(v_me);
+    perform public.park_cny_gift_grant(v_me);
   end if;
   return jsonb_build_object(
     'on', v_today between c.starts and c.ends, 'ended', v_today > c.ends and v_today <= c.ends + 14, 'starts', c.starts, 'ends', c.ends,
@@ -409,6 +478,7 @@ begin
       'got', coalesce((select jsonb_agg(tier order by tier) from public.park_cny_lamp_got where student_id = v_me), '[]'),
       'mine', coalesce((select sum(amount) from public.park_cny_ledger where student_id = v_me and amount > 0), 0),
       'mine_today', coalesce((select sum(amount) from public.park_cny_ledger where student_id = v_me and amount > 0 and day = v_today), 0)),
+    'gift', case when v_me is null then null else public.park_cny_gift_state(v_me) end,
     'gear', coalesce((select jsonb_agg(item order by item) from public.park_student_furniture where student_id = v_me and item in ('acc-lion', 'acc-horns')), '[]'),
     'converted', (select jsonb_build_object('hb', -l.amount, 'coins', coalesce((select g.amount from public.park_coin_ledger g where g.student_id = v_me and g.source = 'cny-convert:' || c.ends), 0))
                     from public.park_cny_ledger l where l.student_id = v_me and l.source = 'convert:' || c.ends));
@@ -477,12 +547,14 @@ insert into public.park_shop_items (code, cat, ref, name, art, blurb, price, mon
   ('furn-acc-horns',     'furn',  'acc-horns',      '夥伴羊角',   'img/cny/acc-horns.webp',               '紅包限定：夥伴頭上戴一對小羊角', 1, null, 607, '2027-01-21', '2027-02-20', 25, true)
 on conflict (code) do update set name = excluded.name, art = excluded.art, blurb = excluded.blurb, price = excluded.price, sort = excluded.sort,
   sale_from = excluded.sale_from, sale_to = excluded.sale_to, snow_price = excluded.snow_price, snow_only = excluded.snow_only;
+-- 2027-01-01 Chuck：年節廟埕改成戳戳樂戳滿 7 次送，不在年貨大街賣
+update public.park_shop_items set active = false where code = 'theme-cny';
 
 revoke all on function public.park_cny_cap(text, date), public.park_cny_balance(uuid), public.park_cny_give(uuid, text, text, int, date),
   public.park_cny_sync(uuid), public.park_cny_poke_info(uuid), public.park_cny_lines(uuid), public.park_cny_convert(uuid),
   public.park_cny_lamp_grant(uuid) from public, anon, authenticated;
 grant execute on function public.park_cny_me(), public.park_cny_run_done(int, int), public.park_cny_poke(int, boolean),
-  public.park_cny_buy(text), public.park_cny_lamp_total() to authenticated;
+  public.park_cny_buy(text), public.park_cny_lamp_total(), public.park_cny_gift_pick(text) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 遊玩紀錄：年獸峰（nian）、戳戳樂（poke）算「過年活動」（park_playlog.sql 同步改）

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>過年活動預覽</title>
+<!-- 本機看過年活動畫面用：不連資料庫，用假的資料。python3 -m http.server 後開 /tools/test/cny-preview.html
+     ?poke=N（已經戳了幾次，預設 6）&pick=cny-lion（禮物已經挑了）  ?run=1（直接開年獸峰）&sp=unicorn&stage=1 -->
+<base href="../../">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/park.css">
+</head>
+<body style="background:#8fd0ff">
+<div id="pass" class="pass-layer" hidden></div>
+<div id="ui"><div id="petroom" hidden></div><div id="wardrobe" hidden></div></div>
+<script type="module">
+import * as auth from './js/auth.js';
+import * as cny from './js/cny.js';
+const q = new URLSearchParams(location.search);
+const CH = [['cny-lion', '舞獅擺飾'], ['cny-ricecake', '年糕小攤'], ['cny-ingot', '金元寶推車']];
+const prize = (i) => (i <= 18 ? { kind: 'hb', n: [3, 4, 5, 6, 8, 10][(i - 1) % 6] } : i <= 24 ? { kind: 'pet', ref: 'biscuit', n: 2 } : { kind: 'furn', ref: 'cny-door' });
+const N = { on: true, starts: '2027-01-21', ends: '2027-02-20', balance: 37, today: { run: 4, learn: 6, daily: 5, pet: 1 }, caps: { run: 12, learn: 20, daily: 5, pet: 3 },
+  cny: { from: '2027-02-04', to: '2027-02-10', on: false, double: '2027-02-06', double_on: false }, run: { best: 420, runs: 3 },
+  poke: { holes: [], left: [], lines: [], info: { entitled: 9, poked: 0, free_left: 1, task_left: 0, paid_left: 3, missed: 0 } }, gift: null, gear: [], lamp: null };
+const n0 = +(q.get('poke') ?? 6);
+for (let h = 1; h <= n0; h++) N.poke.holes.push({ ...prize(h), hole: h * 2 });
+N.poke.info.poked = n0;
+const gift = () => ({ need: 7, poked: N.poke.holes.length, got: N.poke.holes.length >= 7, pick: q.get('pick') ?? N._pick ?? null,
+  choices: CH.map(([ref, name]) => ({ ref, name, own: ref === (q.get('pick') ?? N._pick) })) });
+N.gift = gift();
+const clone = () => JSON.parse(JSON.stringify(N));
+Object.assign(auth.cny, {
+  me: async () => clone(),
+  poke: async (hole) => { const g = prize(hole % 18 + 1); N.poke.holes.push({ ...g, hole }); N.poke.info.poked += 1; N.poke.info.free_left = 0;
+    const was = N.gift.got; N.gift = gift(); return { ...clone(), got: { ...g, hole, how: 'free', lines: [], ...(!was && N.gift.got ? { gift7: true } : {}) } }; },
+  giftPick: async (ref) => { N._pick = ref; N.gift = gift(); return { ...clone(), picked: CH.find((c) => c[0] === ref)[1] }; },
+  run: async (got, dist) => ({ ...clone(), got, best: Math.max(N.run.best, dist) }),
+});
+await cny.load();
+if (q.get('run')) { const { openSki } = await import('./js/ski.js'); openSki({ pet: { species: q.get('sp') ?? 'puppy', stage: +(q.get('stage') ?? 1), name: '豆豆' }, theme: 'cny' }); }
+else cny.openPoke();
+</script>
+</body>
+</html>
